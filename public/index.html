@@ -232,14 +232,14 @@ const del=(col,id)=>api('DELETE','doc/'+col+'/'+encodeURIComponent(id));
 function start(){
   try{me=JSON.parse(ls.get('yb_me')||'null')}catch(e){}
   mTok=ls.get('yb_member')||'';aTok=ls.get('yb_admin')||'';if(!mTok)me=null;
-  setupRole();load();
+  setupRole();fromHash();history.replaceState(null,'','#'+routeOf());load();
   setInterval(()=>{if(document.visibilityState==='visible'&&!$('#modal').innerHTML&&!document.activeElement?.dataset?.keep)load()},20000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
 }
 function setupRole(){
   const b=$('#roleBtn');b.hidden=!aTok;if(!aTok)asAdmin=false;else if(setupRole.first!==false){asAdmin=true;setupRole.first=false}
   const upd=()=>{b.textContent=asAdmin?'관리자':'회원 보기';b.classList.toggle('on',asAdmin)};
-  upd();b.onclick=()=>{asAdmin=!asAdmin;upd();if(!asAdmin&&tab==='admin')tab='home';render()};
+  upd();b.onclick=()=>{asAdmin=!asAdmin;upd();if(!asAdmin&&tab==='admin'){tab='home';admPane=''}render();nav()};
   $('#meBtn').onclick=()=>me?openMe():openLogin();
 }
 function logout(expired){me=null;mTok='';ls.set('yb_me',null);ls.set('yb_member',null);render();if(expired)toast('다시 로그인해 주세요')}
@@ -411,8 +411,16 @@ function vMembers(){
 }
 
 /* ---------- 시트 ---------- */
-function sheet(html,nf){$('#modal').innerHTML=`<div class="shade" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;const f=!nf&&$('#modal input:not([type=checkbox]):not([type=hidden]),#modal textarea');if(f)f.focus()}
-const close=()=>$('#modal').innerHTML='';
+function sheet(html,nf){mpush();$('#modal').innerHTML=`<div class="shade" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;const f=!nf&&$('#modal input:not([type=checkbox]):not([type=hidden]),#modal textarea');if(f)f.focus()}
+let pendingBack=false;const Q=[];
+function flushQ(){pendingBack=false;while(Q.length)Q.shift()()}
+const close=()=>{if(!$('#modal').innerHTML)return;$('#modal').innerHTML='';if(history.state&&history.state.m){pendingBack=true;history.back();setTimeout(()=>{if(pendingBack)flushQ()},600)}};
+function later(f){pendingBack?Q.push(f):f()}
+function mpush(){if(!$('#modal').innerHTML)later(()=>history.pushState({m:1},'',location.href))}
+const routeOf=()=>tab==='meet'&&detail?'meet/'+detail:tab==='admin'&&admPane?'admin/'+admPane:tab;
+function nav(){later(()=>{const h='#'+routeOf();if(location.hash!==h)history.pushState(null,'',h)})}
+function fromHash(){const [t,x]=decodeURIComponent(location.hash.slice(1)).split('/');tab=['home','meet','notice','hist','admin'].includes(t)?t:'home';if(tab==='admin'&&!asAdmin)tab='home';detail=tab==='meet'?(x||''):'';admPane=tab==='admin'?(x||''):''}
+window.addEventListener('popstate',()=>{if(pendingBack){flushQ();return}if($('#modal').innerHTML){$('#modal').innerHTML='';return}fromHash();render();scrollTo(0,0)});
 function ask(msg,yes,sub){sheet(`<h2>${esc(msg)}</h2>${sub?`<p class="mute">${esc(sub)}</p>`:''}<div class="acts"><button class="btn ghost" data-act="close">취소</button><button class="btn" id="yes" style="background:var(--red)">확인</button></div>`,true);$('#yes').onclick=()=>{close();yes()}}
 const val=id=>($('#'+id)?.value||'').trim();
 let after=null;
@@ -436,7 +444,7 @@ async function doLogin(){
 function openAdminLogin(){
   sheet(`<h2>관리자 로그인</h2><label class="f"><span>관리자 비밀번호</span><input id="a_p" type="password" autocomplete="current-password"></label>
   <div class="acts"><button class="btn ghost" data-act="close">닫기</button><button class="btn" id="a_ok">로그인</button></div>`);
-  const go=async()=>{const j=await act(()=>api('POST','admin',{password:val('a_p')}));if(!j)return;aTok=j.token;ls.set('yb_admin',aTok);setupRole.first=true;setupRole();close();await load();tab='admin';render();toast('관리자로 로그인했습니다')};
+  const go=async()=>{const j=await act(()=>api('POST','admin',{password:val('a_p')}));if(!j)return;aTok=j.token;ls.set('yb_admin',aTok);setupRole.first=true;setupRole();close();await load();tab='admin';admPane='';render();nav();toast('관리자로 로그인했습니다')};
   $('#a_ok').onclick=go;$('#a_p').onkeydown=e=>{if(e.key==='Enter')go()};
 }
 function openMe(){
@@ -553,17 +561,17 @@ async function send(key){
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-act],[data-tab]');if(!t)return;
-  if(t.dataset.tab){tab=t.dataset.tab;admPane='';detail='';render();scrollTo(0,0);return}
+  if(t.dataset.tab){tab=t.dataset.tab;admPane='';detail='';render();nav();scrollTo(0,0);return}
   const a=t.dataset.act,id=t.dataset.id,k=t.dataset.k;
   if(a==='close'){if(e.target===t||t.tagName==='BUTTON')close();return}
   e.stopPropagation();
-  if(a==='tab'){tab=id;detail='';render();scrollTo(0,0)}
-  else if(a==='tabclose'){close();tab=id;detail='';render();scrollTo(0,0)}
-  else if(a==='open'){close();tab='meet';detail=id;render();scrollTo(0,0)}
-  else if(a==='back'){detail='';render()}
+  if(a==='tab'){tab=id;detail='';render();nav();scrollTo(0,0)}
+  else if(a==='tabclose'){close();tab=id;detail='';render();nav();scrollTo(0,0)}
+  else if(a==='open'){close();tab='meet';detail=id;render();nav();scrollTo(0,0)}
+  else if(a==='back'){detail='';render();nav()}
   else if(a==='login')openLogin();
   else if(a==='adminLogin')openAdminLogin();
-  else if(a==='adminLogout'){close();aTok='';ls.set('yb_admin',null);asAdmin=false;setupRole();tab='home';await load();toast('관리자에서 로그아웃했습니다')}
+  else if(a==='adminLogout'){close();aTok='';ls.set('yb_admin',null);asAdmin=false;setupRole();tab='home';admPane='';nav();await load();toast('관리자에서 로그아웃했습니다')}
   else if(a==='logout'){close();logout();toast('로그아웃했습니다')}
   else if(a==='apply'){const m=S.meetings[id];if(!m)return;const go=()=>applied(id)?toast('이미 신청했어요'):openApply({id,...m});if(me)go();else{after=go;openLogin('신청하려면 로그인해 주세요')}}
   else if(a==='cancel')ask('신청을 취소할까요?',()=>act(()=>api('DELETE','apply/'+id),'취소했습니다'))
@@ -583,7 +591,7 @@ document.addEventListener('click',async e=>{
     if(p&&!/^01\d{8,9}$/.test(p)){toast('휴대폰 번호를 확인해 주세요');return}
     const ms=selMeet;if(await act(()=>api('POST','walkin',{name:n,phone:p,mid:ms}),'추가했습니다'))openAttend(ms)}
   else if(a==='settings')openSettings();
-  else if(a==='pane'){admPane=id;render();scrollTo(0,0)}
+  else if(a==='pane'){admPane=id;render();nav();scrollTo(0,0)}
   else if(a==='editMember')openMember(id);
   else if(a==='hm'){histMode=id;render()}
   else if(a==='emo'){const ta=document.getElementById('t_'+k);if(!ta)return;const s=ta.selectionStart??ta.value.length;ta.value=ta.value.slice(0,s)+t.dataset.v+ta.value.slice(ta.selectionEnd??s);ta.focus();const p=s+t.dataset.v.length;ta.setSelectionRange(p,p)}
