@@ -54,13 +54,17 @@ const getDoc = async (env, col, id) => {
 const setDoc = (env, col, id, data) => env.DB.prepare('INSERT INTO docs (col,id,data,at) VALUES (?,?,?,?) ON CONFLICT(col,id) DO UPDATE SET data=excluded.data, at=excluded.at').bind(col, id, JSON.stringify(data), Date.now()).run();
 const delDoc = (env, col, id) => env.DB.prepare('DELETE FROM docs WHERE col=? AND id=?').bind(col, id).run();
 
-async function state(env, admin) {
+async function state(env, admin, viewer) {
   const { results } = await env.DB.prepare('SELECT col,id,data FROM docs').all();
   const o = { meetings: {}, notices: {}, members: {}, attend: {}, posts: {}, comments: {}, config: {} };
   for (const r of results) {
     if (r.col === 'config') { if (r.id === 'main') o.config = JSON.parse(r.data); continue; }
     if (o[r.col]) o[r.col][r.id] = JSON.parse(r.data);
   }
+  const canSee = (mid, a) => admin || (viewer && (viewer === a || (((o.attend[mid] || {})[viewer] || {}).s === 'p')));
+  const hid = new Set();
+  for (const [k, p] of Object.entries(o.posts)) if (p.only && !canSee(p.mid, p.a)) { delete o.posts[k]; hid.add(k); }
+  for (const [k, c] of Object.entries(o.comments)) { const p = o.posts[c.pid]; if (hid.has(c.pid) || (c.only && !(p && canSee(p.mid, c.a)))) delete o.comments[k]; }
   if (admin) {
     const ph = await env.DB.prepare('SELECT mid,phone FROM phones').all();
     o.phones = {};
@@ -80,7 +84,7 @@ async function api(req, env, path) {
   if (mTok && !member) return err('다시 로그인해 주세요', 401, 'member');
   const isAdmin = !!(admin && admin.r === 'a');
   const body = async () => { try { return await req.json(); } catch (e) { return {}; } };
-  const done = async () => json({ ok: true, state: await state(env, isAdmin) });
+  const done = async () => json({ ok: true, state: await state(env, isAdmin, member && member.id) });
   const needMember = async () => {
     if (!member) return null;
     const d = await getDoc(env, 'members', member.id);
@@ -122,7 +126,7 @@ for (const b of bufs) { all.set(b, o); o += b.length; }
 const out = all.slice(start - p0 * CH, end - p0 * CH + 1);
 return new Response(out, { status: 206, headers: { ...hdr, 'content-range': 'bytes ' + start + '-' + end + '/' + size, 'content-length': String(out.length) } });
 }
-if (m === 'GET' && seg[0] === 'state') return json(await state(env, isAdmin));
+if (m === 'GET' && seg[0] === 'state') return json(await state(env, isAdmin, member && member.id));
 
   // 회원 로그인 (이름 + 휴대폰)
   if (m === 'POST' && seg[0] === 'login') {
@@ -221,7 +225,7 @@ return json({ ok: true });
     const text = clean(b.text, 2000).trim(), img = String(b.img || '');
     if (!okImg(img)) return err('이미지 정보가 올바르지 않습니다');
     if (!text && !img) return err('내용이나 사진을 넣어 주세요');
-    const d = { a: me.id, name: me.doc.name, text, img, at: Date.now() };
+    const d = { a: me.id, name: me.doc.name, text, img, only: !!b.only, at: Date.now() };
     if (seg[0] === 'post') {
       if (!(await getDoc(env, 'meetings', String(b.mid || '')))) return err('모임을 찾을 수 없습니다', 404);
       await setDoc(env, 'posts', rid(), { ...d, mid: String(b.mid) });
@@ -233,7 +237,19 @@ return json({ ok: true });
     return done();
   }
 
-  // 현장 참석자 추가 (관리자)
+  // 후기 / 댓글 수정 (작성자 또는 관리자)
+if (m === 'PATCH' && (seg[0] === 'post' || seg[0] === 'comment') && seg[1]) {
+const col = seg[0] === 'post' ? 'posts' : 'comments';
+const d = await getDoc(env, col, seg[1]);
+if (!d || d.del) return err('글을 찾을 수 없어요', 404);
+if (!isAdmin && !(member && member.id === d.a)) return err('본인이 쓴 글만 수정할 수 있어요', 403);
+const b = await body();
+const text = b.text === undefined ? d.text : clean(b.text, 2000).trim();
+if (!text && !d.img) return err('내용을 입력해 주세요');
+await setDoc(env, col, seg[1], { ...d, text, only: b.only === undefined ? !!d.only : !!b.only, ed: Date.now() });
+return done();
+}
+// 현장 참석자 추가 (관리자)
   if (m === 'POST' && seg[0] === 'walkin') {
     if (!isAdmin) return err('관리자만 할 수 있어요', 403);
     const b = await body();
