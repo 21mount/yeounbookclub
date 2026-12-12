@@ -145,6 +145,7 @@ body.typing .nav{display:none}body.typing .wrap{padding-bottom:24px}
 .pol{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;font-size:14px}.pol ul{list-style:none;margin:8px 0 0;padding:0}.pol li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px dashed var(--line)}.pol li:first-child{border-top:0}.pol li b{white-space:nowrap;color:var(--leaf)}.pol li.hi{background:var(--cubg);margin:0 -8px;padding:7px 8px;border-radius:8px;border-top-color:transparent}.pol li.hi b{color:var(--cu)}
 .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.dgrid .btn{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px;font-size:14px;padding:0 8px;text-align:center}
 .pmap,.vmap{height:200px;border-radius:12px;overflow:hidden;margin:8px 0;border:1px solid var(--line);position:relative;z-index:0;background:var(--line)}.maplinks{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.maplinks a{font-size:13px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;color:var(--leaf);text-decoration:none;background:var(--card);font-weight:500}#pl_res{max-height:220px;overflow:auto;border-radius:10px;background:var(--bg);margin-top:6px}.plr{display:block;width:100%;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);min-height:auto}.plr small{display:block;color:var(--mute);font-size:12px}
+.steps{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;margin-top:8px}.steps span{padding:2px 8px;border-radius:99px;background:var(--line);color:var(--mute)}.steps span.on{background:var(--leaf);color:#fff;font-weight:700}.steps i{color:var(--mute);font-style:normal}
 .xbtn{font-size:13px;color:var(--mute);min-height:32px;padding:0 6px}
 </style>
 
@@ -317,7 +318,7 @@ const gName=u=>GN[gradeOf(u)],gCls=u=>GC[gradeOf(u)];
 const gChip=u=>`<span class="chip ${gCls(u)}">${gName(u)}</span>`;
 const myMem=()=>me?S.members[me.id]||null:null;
 const applied=mid=>!!(myMem()?.apps||{})[mid];
-function stateOf(m,u){const a=attOf(m.id,u);if(a.s==='p')return['참석','chip'];if(a.s==='a')return['불참','chip rd'];if(m.date<today())return['미확인','chip gr'];return['신청','chip cu']}
+function stateOf(m,u){const a=attOf(m.id,u);if(a.s==='p')return['참석','chip'];if(a.s==='a')return['불참','chip rd'];if(m.date<today())return['미확인','chip gr'];return attOf(m.id,u).paid?['참석 확정','chip']:['참석 신청','chip cu']}
 const bookChip=m=>m.btype==='free'?'<span class="chip gr">자유도서</span>':'<span class="chip">지정도서</span>';
 const coverHtml=m=>{const s=imgSrc(m.img);return s?`<img class="cover" src="${s}" alt="${esc(m.book||m.title)} 표지">`:`<div class="cover ph">${m.btype==='free'?'자유도서':esc(m.book||'책')}</div>`};
 const canDel=a=>asAdmin||(me&&me.id===a);
@@ -360,7 +361,7 @@ function meetCard(m){
     <dl class="meta"><dt>일시</dt><dd>${fmtD(m.date)} ${esc(m.time||'')}</dd><dt>장소</dt><dd>${esc(m.place||'추후 안내')}</dd>
     <dt>인원</dt><dd>${apps.length}명${cap?' / '+cap+'명':''}${cap?`<div class="bar"><i style="width:${Math.min(100,apps.length/cap*100)}%"></i></div>`:''}</dd></dl>
    </div>
-   <div class="row acts2">${applyBtns(m)}${applied(m.id)?'<span class="chip">신청 완료</span>':''}<span class="sp"></span><button class="link" data-act="open" data-id="${m.id}">모임 정보·후기 ${np||''} ›</button></div>
+   <div class="row acts2">${applyBtns(m)}${applied(m.id)?(attOf(m.id,me.id).paid?'<span class="chip">참석 확정</span>':'<span class="chip cu">참석 신청</span>'):''}<span class="sp"></span><button class="link" data-act="open" data-id="${m.id}">모임 정보·후기 ${np||''} ›</button>${applied(m.id)?'<div style="flex-basis:100%">'+steps(m,me.id)+'</div>':''}</div>
   </article>`;
 }
 function vHome(){
@@ -369,14 +370,14 @@ function vHome(){
    ${me?`<div class="row" style="justify-content:center;margin-top:10px"><span class="chip ${gCls(me.id)}">${esc(me.name)} · ${gName(me.id)}회원</span><span class="mute">참석 ${attended(me.id).length}회</span></div>`
      :'<div style="margin-top:12px"><button class="btn" data-act="login">이름·휴대폰으로 로그인</button></div>'}</section>
    <div class="sec"><h2>다가오는 모임</h2><span class="sp"></span><button class="link" data-act="tab" data-id="meet">전체 보기</button></div>
-   ${up.length?meetCard(up[0]):`<div class="card empty">예정된 모임이 없습니다.${asAdmin?'<br><button class="btn sm" style="margin-top:10px" data-act="editMeet">모집 공지 등록</button>':''}</div>`}</div>
+   ${up.length?monthGroups(up):`<div class="card empty">예정된 모임이 없습니다.${asAdmin?'<br><button class="btn sm" style="margin-top:10px" data-act="editMeet">모집 공지 등록</button>':''}</div>`}</div>
    <div><div class="sec"><h2>공지사항</h2><span class="sp"></span><button class="link" data-act="tab" data-id="notice">더 보기</button></div>
    <div class="card">${polRow()}${ns.map(noticeRow).join('')}</div></div></div>`;
 }
 function vMeet(){
   const ms=meetList(),up=ms.filter(m=>m.date>=today()),past=ms.filter(m=>m.date<today()).reverse();
   return `<div class="sec"><h2>모임 일정</h2><span class="sp"></span>${asAdmin?'<button class="btn sm" data-act="editMeet">+ 모집 등록</button>':''}</div>
-   ${up.length?`<div class="mlist">${up.map(meetCard).join('')}</div>`:'<div class="card empty">예정된 모임이 없습니다.</div>'}
+   ${up.length?monthGroups(up):'<div class="card empty">예정된 모임이 없습니다.</div>'}
    ${past.length?`<div class="sec"><h2>지난 모임</h2></div><div class="card">${past.map(m=>{const ap=appsOf(m.id);return `<button class="li tap" data-act="open" data-id="${m.id}"><div class="d"><b>${pd(m.date).getDate()}</b><small>${pd(m.date).getMonth()+1}월</small></div><div class="sp"><b>${esc(m.title)}</b><div class="mute">${m.btype==='free'?'자유도서':m.book?'『'+esc(m.book)+'』':''} · 참석 ${ap.filter(a=>attOf(m.id,a.u).s==='p').length} · 후기 ${postCount(m.id)}</div></div><span class="mute">›</span></button>`}).join('')}</div>`:''}`;
 }
 function composer(key,small,ph){
@@ -395,7 +396,7 @@ function vDetail(id){
   return `<div class="row" style="margin-top:12px"><button class="link" data-act="back">‹ 모임 목록</button><span class="sp"></span>${asAdmin?`<button class="btn ghost sm" data-act="attend" data-id="${id}">출석부</button><button class="btn ghost sm" data-act="editMeet" data-id="${id}">수정</button>`:''}</div>
   <div class="dhead">${coverHtml(m)}<div><div class="row">${statusChip(m)}${bookChip(m)}</div><h2>${esc(m.title)}</h2>${m.btype==='free'?'<div class="mute">각자 읽고 싶은 책을 가져와요</div>':m.book?`<div class="mute">『${esc(m.book)}』${m.author?' · '+esc(m.author):''}</div>`:''}</div></div>
   <div class="card"><dl class="meta" style="margin-top:0"><dt>일시</dt><dd>${fmtD(m.date)} ${esc(m.time||'')}</dd><dt>장소</dt><dd>${esc(m.place||'추후 안내')}</dd><dt>인원</dt><dd>${ap.length}명 신청${Number(m.cap)?' / 정원 '+m.cap+'명':''}</dd><dt>참가비</dt><dd>${Number(m.fee)>0?won(m.fee):'무료'}</dd></dl>${mapBlock(m)}
-   ${m.desc?`<p class="body" style="margin:0 0 12px">${esc(m.desc)}</p>`:''}${gallery(mediaList(m))}${applied(id)?'<div class="row"><span class="chip">신청 완료</span></div>':''}</div>
+   ${m.desc?`<p class="body" style="margin:0 0 12px">${esc(m.desc)}</p>`:''}${gallery(mediaList(m))}${applied(id)?steps(m,me.id):''}</div>
   <div class="sec"><h2>후기·댓글</h2><span class="mute">${posts.filter(p=>!p.del).length}개</span></div>
   ${me?composer('p_'+id,false,'모임 후기나 하고 싶은 이야기를 남겨 주세요'):'<div class="card empty">후기를 남기려면 로그인해 주세요<br><button class="btn sm" style="margin-top:10px" data-act="login">로그인</button></div>'}
   <div class="card" style="margin-top:12px">${posts.length?posts.map(p=>{
@@ -542,18 +543,19 @@ return URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}))
 let shareTxt='';
 function openDone(m){const [st,en]=calT(m),txt=evText(m),ios=/iP(hone|ad|od)/.test(navigator.userAgent);shareTxt=txt;
 const g='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('[여운북클럽] '+m.title)+'&dates='+st+'/'+en+'&ctz=Asia/Seoul&location='+encodeURIComponent(m.place||'')+'&details='+encodeURIComponent(txt);
-sheet('<h2>🎉 신청이 완료됐어요</h2><div class="pay"><b>'+esc(m.title)+'</b><br>일시 '+fmtD(m.date)+' '+esc(m.time||'')+'<br>장소 '+esc(m.place||'추후 안내')+'</div>'+(S.cfg.applyMsg?'<p class="body" style="margin:8px 0">'+esc(S.cfg.applyMsg)+'</p>':'')+(Number(m.fee)>0?payBox(m):'')+
+sheet('<h2>🎉 신청이 완료됐어요</h2>'+steps(m,me?me.id:'')+'<div class="pay"><b>'+esc(m.title)+'</b><br>일시 '+fmtD(m.date)+' '+esc(m.time||'')+'<br>장소 '+esc(m.place||'추후 안내')+'</div>'+(S.cfg.applyMsg?'<p class="body" style="margin:8px 0">'+esc(S.cfg.applyMsg)+'</p>':'')+(Number(m.fee)>0?payBox(m):'')+
 '<div class="dgrid"><a class="btn ghost" href="'+icsUrl(m)+'" download="yeounbookclub.ics">📅 캘린더에 추가</a><a class="btn ghost" href="'+g+'" target="_blank" rel="noopener">구글 캘린더</a>'+(me?'<a class="btn ghost" href="sms:'+me.phone+(ios?'&':'?')+'body='+encodeURIComponent(txt)+'">✉️ 문자로 내게 보내기</a>':'')+'<button class="btn ghost" data-act="share">공유하기 (카톡 등)</button></div><div class="acts"><button class="btn" data-act="close">확인</button></div>',true)}
 function openCancelDone(m,tier,amt,fee){const r=rf();sheet('<h2>신청이 취소됐어요</h2><p class="mute" style="margin-top:-6px">'+esc(m.title)+' · '+fmtD(m.date)+' '+esc(m.time||'')+'</p>'+(fee>0?'<div class="pay">환불: <b>'+(tier===1?'전액 환불':tier===2?r.r+'% 환불':'환불 불가')+'</b> ('+won(amt)+')<br><span class="mute">관리자가 확인 후 환불해 드려요.</span></div>':'')+(S.cfg.cancelMsg?'<p class="body" style="margin:8px 0">'+esc(S.cfg.cancelMsg)+'</p>':'')+'<div class="acts"><button class="btn" data-act="close">확인</button></div>',true)}
 function openGuide(){const c=S.cfg,r=rf();sheet('<h2>신청·취소 안내 관리</h2>'+
 '<label class="f"><span>신청 완료 안내 (신청 완료 화면에 표시)</span><textarea id="g_a" placeholder="예: 입금은 모임 3일 전까지 부탁드려요. 책은 미리 읽고 와 주세요.">'+esc(c.applyMsg||'')+'</textarea></label>'+
 '<label class="f"><span>취소 완료 안내 (취소 완료 화면에 표시)</span><textarea id="g_c" placeholder="예: 다음 모임에서 만나요!">'+esc(c.cancelMsg||'')+'</textarea></label>'+
+'<label class="f"><span>참여 확정 메시지 (출석부에서 보내기 · {이름} {모임} {일시} {장소}는 자동으로 바뀜)</span><textarea id="g_m">'+esc(c.confirmMsg||DEF_CONF)+'</textarea></label>'+
 '<label class="f"><span>취소 및 환불 규정 (한 줄에 하나, 조건 : 결과)</span><textarea id="g_p" style="min-height:140px">'+esc(c.policy||DEF_POL)+'</textarea></label>'+
 '<p class="mute" style="margin:-4px 0 8px">취소할 때 자동으로 계산하는 환불 기준</p><div class="two"><label class="f"><span>전액 환불 (모임 N일 전까지)</span><input id="g_f" type="number" min="0" inputmode="numeric" value="'+r.f+'"></label><label class="f"><span>부분 환불 (모임 N일 전까지)</span><input id="g_d" type="number" min="0" inputmode="numeric" value="'+r.p+'"></label></div>'+
 '<label class="f"><span>부분 환불 비율 (%)</span><input id="g_r" type="number" min="0" max="100" inputmode="numeric" value="'+r.r+'"></label>'+
 '<div class="acts"><button class="btn ghost" id="g_def">기본값</button><button class="btn ghost" data-act="close">취소</button><button class="btn" id="g_ok">저장</button></div>');
 $('#g_def').onclick=()=>{$('#g_p').value=DEF_POL;$('#g_f').value=5;$('#g_d').value=3;$('#g_r').value=50};
-$('#g_ok').onclick=()=>{const d={...S.cfg,applyMsg:$('#g_a').value.trim(),cancelMsg:$('#g_c').value.trim(),policy:$('#g_p').value.trim()||DEF_POL,fullDays:Math.max(0,Number(val('g_f'))||0),partDays:Math.max(0,Number(val('g_d'))||0),partRate:Math.min(100,Math.max(0,Number(val('g_r'))||0))};close();act(()=>put('config','main',d),'안내를 저장했습니다')}}
+$('#g_ok').onclick=()=>{const d={...S.cfg,applyMsg:$('#g_a').value.trim(),cancelMsg:$('#g_c').value.trim(),confirmMsg:$('#g_m').value.trim()||DEF_CONF,policy:$('#g_p').value.trim()||DEF_POL,fullDays:Math.max(0,Number(val('g_f'))||0),partDays:Math.max(0,Number(val('g_d'))||0),partRate:Math.min(100,Math.max(0,Number(val('g_r'))||0))};close();act(()=>put('config','main',d),'안내를 저장했습니다')}}
 async function tgStatus(){const b=document.getElementById('tgbox');if(!b)return;try{const s=await api('GET','tg/status');const b2=document.getElementById('tgbox');if(!b2)return;b2.innerHTML=!s.token?'<span class="mute">아직 Cloudflare에 TELEGRAM_TOKEN이 없어요. 안내대로 봇을 만들고 토큰을 넣어 주세요.</span>':s.linked?'<span class="chip">연결됨'+(s.name?' · '+esc(s.name):'')+'</span><div class="row" style="margin-top:6px"><button class="btn ghost sm" data-act="tgtest">테스트 보내기</button><button class="btn ghost sm" data-act="tglink">다시 연결</button></div>':'<span class="mute">텔레그램에서 내 봇에게 아무 메시지나 보낸 뒤 연결을 눌러 주세요.</span><div style="margin-top:6px"><button class="btn sm" data-act="tglink">텔레그램 연결</button></div>'}catch(e){const b2=document.getElementById('tgbox');if(b2)b2.textContent=e.message}}
 let LP=null;
 function loadLeaflet(){if(window.L)return Promise.resolve(window.L);if(LP)return LP;LP=new Promise((ok,no)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=()=>ok(window.L);s.onerror=()=>{LP=null;no(new Error('지도를 불러오지 못했어요'))};document.head.appendChild(s)});return LP}
@@ -569,12 +571,17 @@ function formMap(lat,lng){loadLeaflet().then(L=>{const el=document.getElementByI
 let plItems=[];
 async function plSearch(){const q=val('m_p');if(!q){toast('장소 이름이나 주소를 입력해 주세요');return}const box=$('#pl_res');box.innerHTML='<div class="mute" style="padding:8px">검색 중…</div>';
 try{const j=await api('GET','place?q='+encodeURIComponent(q));plItems=j.items||[];box.innerHTML=plItems.length?plItems.map((p,i)=>'<button type="button" class="plr" data-act="plpick" data-i="'+i+'"><b>'+esc(p.name)+'</b><small>'+esc(p.addr)+'</small></button>').join(''):'<div class="mute" style="padding:8px">검색 결과가 없어요. 주소(도로명)로 검색해 보세요.</div>'}catch(e){box.innerHTML='';toast(e.message)}}
+const monthGroups=ms=>{const g={};ms.forEach(m=>{const k=String(m.date).slice(0,7);(g[k]=g[k]||[]).push(m)});return Object.entries(g).map(([k,a])=>'<div class="grp">'+Number(k.slice(0,4))+'년 '+Number(k.slice(5,7))+'월<span class="mute">'+a.length+'개 모임</span></div><div class="mlist">'+a.map(meetCard).join('')+'</div>').join('')};
+function steps(m,u){const paid=!!attOf(m.id,u).paid,fee=Number(m.fee)>0;const st=[['참석 신청',true],[fee?'입금 확인':'관리자 확인',paid],['참석 확정',paid]];
+return '<div class="steps">'+st.map(([l,on],i)=>'<span class="'+(on?'on':'')+'">'+(i+1)+'. '+l+'</span>').join('<i>›</i>')+'</div>'+(paid?'<div class="mute" style="font-size:12px;margin-top:3px">참석이 확정됐어요. 모임에서 만나요!</div>':'<div class="mute" style="font-size:12px;margin-top:3px">'+(fee?'참가비를 입금하면 관리자가 확인 후 참석 확정으로 바뀌어요.':'관리자가 확인하면 참석 확정으로 바뀌어요.')+'</div>')}
+const DEF_CONF='[여운북클럽] {이름}님, {모임} 참석이 확정되었습니다.\n일시: {일시}\n장소: {장소}\n그날 뵙겠습니다!';
+function fillMsg(m,name){return String(S.cfg.confirmMsg||DEF_CONF).split('{이름}').join(name||'').split('{모임}').join(m.title||'').split('{일시}').join(fmtD(m.date)+' '+(m.time||'')).split('{장소}').join(m.place||'추후 안내')}
 function openApply(m){
   sheet(`<h2>참가 신청</h2>${meetInfo(m)}
   ${me?`<div class="card" style="margin:0 0 8px">신청자 ${esc(me.name)} 님 · ${esc(mask(me.phone))}</div>`:''}
   ${m.btype==='free'?'<p class="mute">자유도서 모임이에요. 읽고 있는 책을 가져와 소개해 주세요.</p>':''}
   ${Number(m.fee)>0?payBox(m):''}
-  <div class="acts stick"><button class="btn ghost" data-act="close">닫기</button><button class="btn" id="ap_ok">${me?'참석 신청하기':'로그인하고 신청하기'}</button></div>`,true);
+  <p class="mute" style="font-size:13px;margin:8px 0">신청하면 <b>참석 신청</b> 상태가 되고, ${Number(m.fee)>0?'참가비 입금이 확인되면':'관리자가 확인하면'} <b>참석 확정</b>으로 바뀌어요.</p><div class="acts stick"><button class="btn ghost" data-act="close">닫기</button><button class="btn" id="ap_ok">${me?'참석 신청하기':'로그인하고 신청하기'}</button></div>`,true);
   $('#ap_ok').onclick=()=>{if(!me){after=()=>openApply(m);openLogin('신청하려면 로그인해 주세요');return}close();act(()=>api('POST','apply/'+m.id)).then(ok=>{if(ok)openDone(m)})};
 }
 let mDraft=null;
@@ -626,7 +633,7 @@ function openAttend(mid){
   const ap=appsOf(mid),A=S.attend[mid]||{},p=ap.filter(a=>(A[a.u]||{}).s==='p').length;
   sheet(`<div class="row"><h2 style="margin:0">출석부</h2><span class="sp"></span><button class="btn ghost sm" data-act="editMeet" data-id="${mid}">모임 수정</button></div>
   <p class="mute">${esc(m.title)} · ${fmtD(m.date)} · 신청 ${ap.length} · 참석 ${p}</p>
-  <div>${ap.length?ap.map(a=>{const x=A[a.u]||{};const reg=isRegular(a.u);const ph=S.phones[a.u];return `<div class="att"><div><span class="nm">${esc(a.name)}</span> ${gChip(a.u)}${Number(m.fee)>0?` <button class="chip ${x.paid?'':'gr'}" style="min-height:28px" data-act="paid" data-id="${esc(a.u)}">${x.paid?'입금 확인':'미입금'}</button>`:''}${ph?`<div class="mute">${esc(fmtPhone(ph))}</div>`:''}</div>
+  <div>${ap.length?ap.map(a=>{const x=A[a.u]||{};const reg=isRegular(a.u);const ph=S.phones[a.u];return `<div class="att"><div><span class="nm">${esc(a.name)}</span> ${gChip(a.u)} <button class="chip ${x.paid?'':'gr'}" style="min-height:28px" data-act="paid" data-id="${esc(a.u)}">${Number(m.fee)>0?(x.paid?'입금 확인 · 참석 확정':'미입금'):(x.paid?'참석 확정':'확정 대기')}</button>${x.paid?` <button class="chip cu" style="min-height:28px" data-act="confmsg" data-id="${esc(a.u)}">${x.sent?'확정 문자 다시 보내기 ✓':'참여 확정 문자'}</button>`:''}${ph?`<div class="mute">${esc(fmtPhone(ph))}</div>`:''}</div>
    <div class="tg"><button class="p ${x.s==='p'?'on':''}" data-act="mark" data-id="${esc(a.u)}" data-v="p">참석</button><button class="a ${x.s==='a'?'on':''}" data-act="mark" data-id="${esc(a.u)}" data-v="a">불참</button></div>
    <div class="tagin"><input placeholder="네임태그 (예: 사슴 · 첫 참석)" value="${esc(x.tag||'')}" data-tag="${esc(a.u)}" maxlength="30"><button class="btn ghost sm" data-act="tag" data-id="${esc(a.u)}">저장</button></div></div>`}).join(''):'<div class="empty">신청자가 없습니다.</div>'}</div>
   <p class="mute" style="margin:14px 0 4px">현장 참석자 추가 (휴대폰을 넣으면 회원으로 등록)</p>
@@ -718,6 +725,9 @@ else if(a==='share'){if(navigator.share)navigator.share({title:'여운북클럽'
 else if(a==='plsearch')plSearch();
 else if(a==='plpick'){const p=plItems[Number(t.dataset.i)];if(!p)return;$('#m_p').value=p.name;$('#m_lat').value=p.lat;$('#m_lng').value=p.lng;$('#m_addr').value=p.addr;$('#pl_addr').innerHTML='📍 '+esc(p.addr)+' <button type="button" class="xbtn" data-act="plclear">위치 지우기</button>';$('#pl_res').innerHTML='';formMap(p.lat,p.lng)}
 else if(a==='plclear'){$('#m_lat').value='';$('#m_lng').value='';$('#m_addr').value='';$('#pl_addr').innerHTML='';const el=$('#pl_map');if(el){if(el._map){el._map.remove();el._map=null}el.hidden=true}}
+else if(a==='confmsg'){const m=S.meetings[selMeet],r=S.members[id],ph=S.phones[id];if(!m||!r)return;const txt=fillMsg(m,r.name);
+if(!ph){navigator.clipboard?.writeText(txt);toast('연락처가 없어 메시지를 복사했어요');return}
+const ios=/iP(hone|ad|od)/.test(navigator.userAgent);location.href='sms:'+ph+(ios?'&':'?')+'body='+encodeURIComponent(txt);setTimeout(()=>setAtt(id,{sent:Date.now()}),900)}
 else if(a==='editpost')openEdit('post',id);
 else if(a==='editcmt')openEdit('comment',id);
 else if(a==='editMember')openMember(id);
