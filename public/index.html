@@ -380,7 +380,7 @@ function vMeet(){
 const ms=meetList(),isOpen=m=>{const cap=Number(m.cap||0);return m.date>=today()&&m.open&&!(cap&&appsOf(m.id).length>=cap)};
 const op=ms.filter(isOpen),done=ms.filter(m=>!isOpen(m)).reverse();
 return `<div class="sec"><h2>모임 일정</h2><span class="sp"></span>${asAdmin?'<button class="btn sm" data-act="editMeet">+ 모집 등록</button>':''}</div>
-<div class="seg"><button data-act="mmode" data-id="open" class="${meetMode==='open'?'on':''}">모집 중 ${op.length}</button><button data-act="mmode" data-id="past" class="${meetMode==='past'?'on':''}">이전 모임 ${done.length}</button></div>
+<div class="seg"><button data-act="mmode" data-id="open" class="${meetMode==='open'?'on':''}">모집 중(${op.length}건)</button><button data-act="mmode" data-id="past" class="${meetMode==='past'?'on':''}">이전 모임(${done.length}건)</button></div>
 ${meetMode==='open'?(op.length?monthGroups(op):'<div class="card empty">모집 중인 모임이 없습니다.<br><span class="mute">모집이 끝난 모임은 이전 모임에서 볼 수 있어요.</span></div>'):(done.length?monthGroups(done):'<div class="card empty">이전 모임이 없습니다.</div>')}`}
 function composer(key,small,ph){
   const img=draftImg[key];
