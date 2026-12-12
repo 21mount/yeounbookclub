@@ -410,7 +410,7 @@ function vDetail(id){
       ${!p.del&&me?composer('c_'+p.k,true,'댓글 달기'):''}</div>`:''}</div>`}).join(''):'<div class="empty">첫 후기를 남겨 보세요.</div>'}</div>`;
 }
 const noticeList=()=>Object.entries(S.notices).map(([id,n])=>({id,...n})).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(b.at||0)-(a.at||0));
-const noticeRow=n=>`<button class="nt" data-act="readNotice" data-id="${n.id}"><b>${n.pin?'<span class="pin">고정</span>':''}${esc(n.title)}${n.img?' <span class="mute">· 사진</span>':''}</b><span class="mute">${n.at?new Date(n.at).toLocaleDateString('ko-KR'):''}</span></button>`;
+const noticeRow=n=>`<button class="nt" data-act="readNotice" data-id="${n.id}"><b>${esc(n.title)}${n.img?' <span class="mute">· 사진</span>':''}</b><span class="mute">${n.at?new Date(n.at).toLocaleDateString('ko-KR'):''}</span></button>`;
 function vNotice(){
   const ns=noticeList();
   return `<div class="sec"><h2>공지사항</h2><span class="sp"></span>${asAdmin?'<button class="btn sm" data-act="editNotice">+ 공지 작성</button>':''}</div>
@@ -526,7 +526,7 @@ document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.active
 if(window.visualViewport){visualViewport.addEventListener('resize',()=>{vvUpd();if(document.body.classList.contains('typing'))keepAboveKb()});visualViewport.addEventListener('scroll',vvUpd);vvUpd()}
 const POLICY=[['인원 미달로 모임이 취소되는 경우','전액 환불'],['모임 5일 전까지 취소','전액 환불'],['모임 4일 ~ 3일 전 취소','50% 환불'],['모임 2일 전 ~ 당일 취소/불참','환불 불가']];
 const policyHtml=(hi,nt)=>'<div class="pol">'+(nt?'':'<b class="serif">취소 및 환불 규정</b>')+'<ul'+(nt?' style="margin-top:0"':'')+'>'+polRows().map((p,i)=>'<li class="'+(i===hi?'hi':'')+'"><span>'+p[0]+'</span><b>'+p[1]+'</b></li>').join('')+'</ul></div>';
-const polRow=()=>'<button class="nt" data-act="policy"><b><span class="pin">고정</span>취소 및 환불 규정</b><span class="mute">모임 참가 전에 꼭 확인해 주세요</span></button>';
+const polRow=()=>'<button class="nt" data-act="policy"><b>취소 및 환불 규정</b><span class="mute">모임 참가 전에 꼭 확인해 주세요</span></button>';
 const dLeft=m=>Math.round((pd(m.date)-pd(today()))/864e5);
 function openCancel(id){const m=S.meetings[id];if(!m)return;const dl=dLeft(m),fee=Number(m.fee)||0,tier=dl>=rf().f?1:dl>=rf().p?2:3,amt=tier===1?fee:tier===2?Math.floor(fee*rf().r/100):0;
 sheet('<h2>신청을 취소할까요?</h2><p class="mute" style="margin-top:-6px">'+esc(m.title)+' · '+fmtD(m.date)+' '+esc(m.time||'')+' · '+(dl>0?'모임 '+dl+'일 전':'모임 당일')+'</p>'+
@@ -628,7 +628,7 @@ function openNotice(id){
 const readNoticeForm=()=>({title:val('n_t'),body:$('#n_b')?.value||'',imgs:mv('n'),img:firstImg(mv('n')),pin:!!$('#n_p')?.checked});
 function readNotice(id){
   const n=S.notices[id];if(!n)return;const ni=imgSrc(n.img);
-  sheet(`<h2>${n.pin?'<span class="pin">고정</span>':''}${esc(n.title)}</h2><p class="mute" style="margin-top:-6px">${n.at?new Date(n.at).toLocaleDateString('ko-KR'):''}${n.ed?' · 수정됨':''}</p>${gallery(mediaList(n))}<div class="body">${esc(n.body)}</div>
+  sheet(`<h2>${esc(n.title)}</h2><p class="mute" style="margin-top:-6px">${n.at?new Date(n.at).toLocaleDateString('ko-KR'):''}${n.ed?' · 수정됨':''}</p>${gallery(mediaList(n))}<div class="body">${esc(n.body)}</div>
   <div class="acts" style="margin-top:16px">${asAdmin?`<button class="btn ghost" data-act="editNotice" data-id="${id}">수정</button>`:''}<button class="btn" data-act="close">닫기</button></div>`,true);
 }
 function openAttend(mid){
