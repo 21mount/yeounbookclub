@@ -375,12 +375,13 @@ function vHome(){
    <div><div class="sec"><h2>공지사항</h2><span class="sp"></span><button class="link" data-act="tab" data-id="notice">더 보기</button></div>
    <div class="card">${polRow()}${ns.map(noticeRow).join('')}</div></div></div>`;
 }
+let meetMode='open';
 function vMeet(){
-  const ms=meetList(),up=ms.filter(m=>m.date>=today()),past=ms.filter(m=>m.date<today()).reverse();
-  return `<div class="sec"><h2>모임 일정</h2><span class="sp"></span>${asAdmin?'<button class="btn sm" data-act="editMeet">+ 모집 등록</button>':''}</div>
-   ${up.length?monthGroups(up):'<div class="card empty">예정된 모임이 없습니다.</div>'}
-   ${past.length?`<div class="sec"><h2>지난 모임</h2></div><div class="card">${past.map(m=>{const ap=appsOf(m.id);return `<button class="li tap" data-act="open" data-id="${m.id}"><div class="d"><b>${pd(m.date).getDate()}</b><small>${pd(m.date).getMonth()+1}월</small></div><div class="sp"><b>${esc(m.title)}</b><div class="mute">${m.btype==='free'?'자유도서':m.book?'『'+esc(m.book)+'』':''} · 참석 ${ap.filter(a=>attOf(m.id,a.u).s==='p').length} · 후기 ${postCount(m.id)}</div></div><span class="mute">›</span></button>`}).join('')}</div>`:''}`;
-}
+const ms=meetList(),isOpen=m=>{const cap=Number(m.cap||0);return m.date>=today()&&m.open&&!(cap&&appsOf(m.id).length>=cap)};
+const op=ms.filter(isOpen),done=ms.filter(m=>!isOpen(m)).reverse();
+return `<div class="sec"><h2>모임 일정</h2><span class="sp"></span>${asAdmin?'<button class="btn sm" data-act="editMeet">+ 모집 등록</button>':''}</div>
+<div class="seg"><button data-act="mmode" data-id="open" class="${meetMode==='open'?'on':''}">모집 중 ${op.length}</button><button data-act="mmode" data-id="past" class="${meetMode==='past'?'on':''}">이전 모임 ${done.length}</button></div>
+${meetMode==='open'?(op.length?monthGroups(op):'<div class="card empty">모집 중인 모임이 없습니다.<br><span class="mute">모집이 끝난 모임은 이전 모임에서 볼 수 있어요.</span></div>'):(done.length?monthGroups(done):'<div class="card empty">이전 모임이 없습니다.</div>')}`}
 function composer(key,small,ph){
   const img=draftImg[key];
 if(!openCmp[key]&&!img)return small?`<button class="btn ghost sm wbtn" data-act="cmpopen" data-k="${key}">💬 댓글 달기</button>`:`<button class="btn wbtn" data-act="cmpopen" data-k="${key}">✏️ 후기 쓰기</button>`;
@@ -738,6 +739,7 @@ else if(a==='confmsg'){const m=S.meetings[selMeet],r=S.members[id],ph=S.phones[i
 if(!ph){navigator.clipboard?.writeText(txt);toast('연락처가 없어 메시지를 복사했어요');return}
 const ios=/iP(hone|ad|od)/.test(navigator.userAgent);location.href='sms:'+ph+(ios?'&':'?')+'body='+encodeURIComponent(txt);setTimeout(()=>setAtt(id,{sent:Date.now()}),900)}
 else if(a==='admcancel'){const r=S.members[id];if(!r)return;const ms=selMeet;ask(r.name+' 님의 신청을 취소할까요?',()=>{const apps={...(r.apps||{})};delete apps[ms];const canceled={...(r.canceled||{}),[ms]:{at:Date.now(),by:'admin'}};act(()=>put('members',id,{...r,apps,canceled}),'신청을 취소했습니다').then(ok=>{if(ok)openAttend(ms)})},'출석부 목록에서 빠지고, 회원의 내 이력에는 신청 취소로 남아요.')}
+else if(a==='mmode'){meetMode=id==='past'?'past':'open';render();scrollTo(0,0)}
 else if(a==='editpost')openEdit('post',id);
 else if(a==='editcmt')openEdit('comment',id);
 else if(a==='editMember')openMember(id);
