@@ -138,6 +138,7 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 .two>*{min-width:0}.f input[type=date],.f input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;text-align:left}.f input::-webkit-date-and-time-value{text-align:left}
 .cvbtn{padding:0;min-height:0;display:block;align-self:start}.tlink{min-height:0;padding:0;text-align:left;font:inherit;color:inherit}
 .ainfo{margin-bottom:10px}.acts.stick{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));background:var(--card);padding:10px 0 4px;margin-bottom:-4px}
+.onlychk{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--mute);min-height:36px;cursor:pointer}.onlychk input{width:18px;height:18px;accent-color:var(--leaf)}.lock{font-size:11px;padding:0 8px}
 .xbtn{font-size:13px;color:var(--mute);min-height:32px;padding:0 6px}
 </style>
 
@@ -196,7 +197,7 @@ const DEF={name:'여운북클럽',intro:'책을 덮은 뒤에도 남는 여운�
 const S={meetings:{},notices:{},members:{},phones:{},attend:{},posts:{},comments:{},cfg:{...DEF}};
 let ready=false,asAdmin=false,tab='home',histMode='week',admPane='',selMeet='',detail='',memFilter='';
 let me=null,mTok='',aTok='';
-const draftImg={};
+const draftImg={},onlyDraft={};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const won=n=>Number(n||0).toLocaleString('ko-KR')+'원';
@@ -377,7 +378,7 @@ function composer(key,small,ph){
   return `<div class="cmp ${small?'small':''}"><textarea data-keep="${key}" id="t_${key}" placeholder="${ph}" maxlength="2000" aria-label="${ph}"></textarea>
    ${img?`<div class="prev"><img src="${imgSrc(img)}" alt="첨부 사진"><button data-act="rmimg" data-k="${key}" aria-label="사진 빼기">✕</button></div>`:''}
    <div class="emo">${EMO.map(e=>`<button data-act="emo" data-k="${key}" data-v="${e}" aria-label="이모티콘 ${e}">${e}</button>`).join('')}</div>
-   <div class="row"><label class="btn ghost sm upl">사진<input type="file" accept="image/*" data-up="c" data-k="${key}"></label><span class="sp"></span><button class="btn sm" data-act="send" data-k="${key}">${small?'댓글 등록':'후기 등록'}</button></div></div>`;
+   <div class="row"><label class="btn ghost sm upl">사진<input type="file" accept="image/*" data-up="c" data-k="${key}"></label><label class="onlychk"><input type="checkbox" id="o_${key}" ${onlyDraft[key]?'checked':''}>참여자만 보기</label><span class="sp"></span><button class="btn sm" data-act="send" data-k="${key}">${small?'댓글 등록':'후기 등록'}</button></div></div>`;
 }
 const avatar=n=>`<span class="av">${esc((n||'?').slice(0,1))}</span>`;
 function vDetail(id){
@@ -393,9 +394,9 @@ function vDetail(id){
   <div class="card" style="margin-top:12px">${posts.length?posts.map(p=>{
     const cs=cm.filter(c=>c.pid===p.k).sort((a,b)=>a.at-b.at);const pi=imgSrc(p.img);
     return `<div class="post">${p.del?'<div class="gone">작성자가 삭제한 글입니다.</div>':`
-     <div class="who">${avatar(p.name)}<b>${esc(p.name)}</b><span class="mute">${ago(p.at)}</span><span class="sp"></span>${canDel(p.a)?`<button class="xbtn" data-act="delpost" data-id="${p.k}">삭제</button>`:''}</div>
+     <div class="who">${avatar(p.name)}<b>${esc(p.name)}</b><span class="mute">${ago(p.at)}${p.ed?' · 수정됨':''}</span>${p.only?'<span class="chip cu lock">참여자만</span>':''}<span class="sp"></span>${canDel(p.a)?`<button class="xbtn" data-act="editpost" data-id="${p.k}">수정</button><button class="xbtn" data-act="delpost" data-id="${p.k}">삭제</button>`:''}</div>
      ${p.text?`<div class="body" style="margin-top:6px">${esc(p.text)}</div>`:''}${pi?`<img class="pic" src="${pi}" alt="후기 사진" loading="lazy">`:''}`}
-     ${cs.length||(!p.del&&me)?`<div class="cmts">${cs.map(c=>{const ci=imgSrc(c.img);return `<div class="cmt"><div class="who">${avatar(c.name)}<b>${esc(c.name)}</b><span class="mute">${ago(c.at)}</span><span class="sp"></span>${canDel(c.a)?`<button class="xbtn" data-act="delcmt" data-id="${c.k}">삭제</button>`:''}</div>${c.text?`<div class="body">${esc(c.text)}</div>`:''}${ci?`<img class="pic" src="${ci}" alt="댓글 사진" loading="lazy">`:''}</div>`}).join('')}
+     ${cs.length||(!p.del&&me)?`<div class="cmts">${cs.map(c=>{const ci=imgSrc(c.img);return `<div class="cmt"><div class="who">${avatar(c.name)}<b>${esc(c.name)}</b><span class="mute">${ago(c.at)}${c.ed?' · 수정됨':''}</span>${c.only?'<span class="chip cu lock">참여자만</span>':''}<span class="sp"></span>${canDel(c.a)?`<button class="xbtn" data-act="editcmt" data-id="${c.k}">수정</button><button class="xbtn" data-act="delcmt" data-id="${c.k}">삭제</button>`:''}</div>${c.text?`<div class="body">${esc(c.text)}</div>`:''}${ci?`<img class="pic" src="${ci}" alt="댓글 사진" loading="lazy">`:''}</div>`}).join('')}
       ${!p.del&&me?composer('c_'+p.k,true,'댓글 달기'):''}</div>`:''}</div>`}).join(''):'<div class="empty">첫 후기를 남겨 보세요.</div>'}</div>`;
 }
 const noticeList=()=>Object.entries(S.notices).map(([id,n])=>({id,...n})).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(b.at||0)-(a.at||0));
@@ -498,6 +499,10 @@ function payBox(m){
   return `<div class="pay">참가비 <b>${won(m.fee)}</b><br>${c.account?`${esc(c.bank)} <b>${esc(c.account)}</b> (예금주 ${esc(c.holder)})<br><span class="mute">입금자명은 신청 이름과 같게 해 주세요. 확인 후 관리자가 입금 완료로 표시합니다.</span><div style="margin-top:8px"><button class="btn sm" data-act="copy" data-id="${esc(c.bank+' '+c.account)}">계좌번호 복사</button></div>`:'<span class="mute">입금 계좌는 관리자가 별도로 안내합니다.</span>'}</div>`;
 }
 function meetInfo(m){const a=mediaList(m);return '<div class="ainfo"><h3 class="serif" style="font-size:20px;margin:0 0 6px">'+esc(m.title)+'</h3><div class="row" style="margin-bottom:6px">'+statusChip(m)+bookChip(m)+'</div>'+(m.btype!=='free'&&m.book?'<div class="mute">『'+esc(m.book)+'』'+(m.author?' · '+esc(m.author):'')+'</div>':'')+'<dl class="meta"><dt>일시</dt><dd>'+fmtD(m.date)+' '+esc(m.time||'')+'</dd><dt>장소</dt><dd>'+esc(m.place||'추후 안내')+'</dd><dt>인원</dt><dd>'+appsOf(m.id).length+'명 신청'+(Number(m.cap)?' / 정원 '+m.cap+'명':'')+'</dd><dt>참가비</dt><dd>'+(Number(m.fee)>0?won(m.fee):'무료')+'</dd></dl>'+(m.desc?'<p class="body" style="margin:0 0 10px">'+esc(m.desc)+'</p>':'')+gallery(a)+'</div>'}
+function openEdit(kind,id){const col=kind==='post'?'posts':'comments';const x=S[col][id];if(!x)return;
+sheet(`<h2>${kind==='post'?'후기':'댓글'} 수정</h2><label class="f"><span>내용</span><textarea id="e_t" maxlength="2000">${esc(x.text)}</textarea></label>${x.img?`<img class="pic" src="${imgSrc(x.img)}" alt="" style="max-height:160px">`:''}<label class="chk"><input type="checkbox" id="e_o" ${x.only?'checked':''}> 참여자만 보기</label><p class="mute" style="margin:-6px 0 10px">체크하면 이 모임에 참석한 회원에게만 보여요. 해제하면 모두가 볼 수 있어요.</p><div class="acts"><button class="btn ghost" data-act="close">취소</button><button class="btn" id="e_ok">저장</button></div>`);
+$('#e_ok').onclick=()=>{const text=$('#e_t').value.trim(),only=$('#e_o').checked;if(!text&&!x.img){toast('내용을 입력해 주세요');return}close();act(()=>api('PATCH',kind+'/'+id,{text,only}),'수정했습니다')}}
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.id&&t.id.startsWith('o_'))onlyDraft[t.id.slice(2)]=t.checked});
 function openApply(m){
   sheet(`<h2>참가 신청</h2>${meetInfo(m)}
   ${me?`<div class="card" style="margin:0 0 8px">신청자 ${esc(me.name)} 님 · ${esc(mask(me.phone))}</div>`:''}
@@ -596,8 +601,8 @@ async function send(key){
   const ta=document.getElementById('t_'+key);const text=(ta?.value||'').trim();const img=draftImg[key]||'';
   if(!text&&!img){toast('내용이나 사진을 넣어 주세요');return}
   if(ta)ta.value='';delete draftImg[key];
-  const isPost=key.startsWith('p_');
-  const ok=await act(()=>api('POST',isPost?'post':'comment',isPost?{mid:key.slice(2),text,img}:{pid:key.slice(2),text,img}),isPost?'후기를 등록했습니다':'댓글을 등록했습니다');
+  const isPost=key.startsWith('p_'),ck=!!document.getElementById('o_'+key)?.checked;delete onlyDraft[key];
+  const ok=await act(()=>api('POST',isPost?'post':'comment',isPost?{mid:key.slice(2),text,img,only:ck}:{pid:key.slice(2),text,img,only:ck}),isPost?'후기를 등록했습니다':'댓글을 등록했습니다');
   if(!ok){if(img)draftImg[key]=img;render();const t2=document.getElementById('t_'+key);if(t2)t2.value=text}
 }
 
@@ -637,6 +642,8 @@ document.addEventListener('click',async e=>{
   else if(a==='pane'){admPane=id;memFilter=t.dataset.g||'';render();nav();scrollTo(0,0)}
   else if(a==='mrm'){const p=document.getElementById('m_media')?'m':'n';const arr=mv(p);arr.splice(Number(t.dataset.i),1);reopenMedia(p,arr)}
 else if(a==='memf'){memFilter=id||'';render()}
+else if(a==='editpost')openEdit('post',id);
+else if(a==='editcmt')openEdit('comment',id);
 else if(a==='editMember')openMember(id);
   else if(a==='hm'){histMode=id;render()}
   else if(a==='emo'){const ta=document.getElementById('t_'+k);if(!ta)return;const s=ta.selectionStart??ta.value.length;ta.value=ta.value.slice(0,s)+t.dataset.v+ta.value.slice(ta.selectionEnd??s);ta.focus();const p=s+t.dataset.v.length;ta.setSelectionRange(p,p)}
