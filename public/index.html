@@ -135,6 +135,9 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 .upl{position:relative;display:inline-flex;align-items:center;overflow:hidden;cursor:pointer}.upl input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;font-size:0;padding:0;border:0}.upl.off{opacity:.4;pointer-events:none}
 .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.mth{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line)}.mth img,.mth video{width:100%;height:100%;object-fit:cover;display:block}.mth button{position:absolute;top:3px;right:3px;min-height:26px;width:26px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:12px}.vtag,.ctag{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:0 6px;border-radius:6px}.ctag{background:var(--leaf)}
 .gal{display:grid;gap:8px;margin:4px 0 12px}.gal .pic{margin:0;width:100%;max-height:480px}.gal video.pic{background:#000;object-fit:contain}
+.two>*{min-width:0}.f input[type=date],.f input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;text-align:left}.f input::-webkit-date-and-time-value{text-align:left}
+.cvbtn{padding:0;min-height:0;display:block;align-self:start}.tlink{min-height:0;padding:0;text-align:left;font:inherit;color:inherit}
+.ainfo{margin-bottom:10px}.acts.stick{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));background:var(--card);padding:10px 0 4px;margin-bottom:-4px}
 .xbtn{font-size:13px;color:var(--mute);min-height:32px;padding:0 6px}
 </style>
 
@@ -342,15 +345,15 @@ const postCount=mid=>Object.values(S.posts).filter(p=>p.mid===mid&&!p.del).lengt
 function meetCard(m){
   const apps=appsOf(m.id),cap=Number(m.cap||0),np=postCount(m.id);
   return `<article class="card meet">
-   ${coverHtml(m)}
+   <button class="cvbtn" data-act="open" data-id="${m.id}" aria-label="모임 정보 보기">${coverHtml(m)}</button>
    <div>
     <div class="row">${statusChip(m)}${bookChip(m)}${Number(m.fee)>0?`<span class="chip cu">${won(m.fee)}</span>`:''}</div>
-    <h3>${esc(m.title)}</h3>
+    <h3><button class="tlink" data-act="open" data-id="${m.id}">${esc(m.title)}</button></h3>
     ${m.btype==='free'?'<div class="mute">각자 읽고 싶은 책을 가져와요</div>':m.book?`<div class="mute">『${esc(m.book)}』${m.author?' · '+esc(m.author):''}</div>`:''}
     <dl class="meta"><dt>일시</dt><dd>${fmtD(m.date)} ${esc(m.time||'')}</dd><dt>장소</dt><dd>${esc(m.place||'추후 안내')}</dd>
     <dt>인원</dt><dd>${apps.length}명${cap?' / '+cap+'명':''}${cap?`<div class="bar"><i style="width:${Math.min(100,apps.length/cap*100)}%"></i></div>`:''}</dd></dl>
    </div>
-   <div class="row acts2">${applyBtns(m)}${applied(m.id)?'<span class="chip">신청 완료</span>':''}<span class="sp"></span><button class="link" data-act="open" data-id="${m.id}">후기·댓글 ${np||''} ›</button></div>
+   <div class="row acts2">${applyBtns(m)}${applied(m.id)?'<span class="chip">신청 완료</span>':''}<span class="sp"></span><button class="link" data-act="open" data-id="${m.id}">모임 정보·후기 ${np||''} ›</button></div>
   </article>`;
 }
 function vHome(){
@@ -384,7 +387,7 @@ function vDetail(id){
   return `<div class="row" style="margin-top:12px"><button class="link" data-act="back">‹ 모임 목록</button><span class="sp"></span>${asAdmin?`<button class="btn ghost sm" data-act="attend" data-id="${id}">출석부</button><button class="btn ghost sm" data-act="editMeet" data-id="${id}">수정</button>`:''}</div>
   <div class="dhead">${coverHtml(m)}<div><div class="row">${statusChip(m)}${bookChip(m)}</div><h2>${esc(m.title)}</h2>${m.btype==='free'?'<div class="mute">각자 읽고 싶은 책을 가져와요</div>':m.book?`<div class="mute">『${esc(m.book)}』${m.author?' · '+esc(m.author):''}</div>`:''}</div></div>
   <div class="card"><dl class="meta" style="margin-top:0"><dt>일시</dt><dd>${fmtD(m.date)} ${esc(m.time||'')}</dd><dt>장소</dt><dd>${esc(m.place||'추후 안내')}</dd><dt>인원</dt><dd>${ap.length}명 신청${Number(m.cap)?' / 정원 '+m.cap+'명':''}</dd><dt>참가비</dt><dd>${Number(m.fee)>0?won(m.fee):'무료'}</dd></dl>
-   ${m.desc?`<p class="body" style="margin:0 0 12px">${esc(m.desc)}</p>`:''}${gallery(mediaList(m).filter(x=>x!==m.img))}<div class="row">${applyBtns(m)}${applied(id)?'<span class="chip">신청 완료</span>':''}</div></div>
+   ${m.desc?`<p class="body" style="margin:0 0 12px">${esc(m.desc)}</p>`:''}${gallery(mediaList(m))}<div class="row">${applyBtns(m)}${applied(id)?'<span class="chip">신청 완료</span>':''}</div></div>
   <div class="sec"><h2>후기·댓글</h2><span class="mute">${posts.filter(p=>!p.del).length}개</span></div>
   ${me?composer('p_'+id,false,'모임 후기나 하고 싶은 이야기를 남겨 주세요'):'<div class="card empty">후기를 남기려면 로그인해 주세요<br><button class="btn sm" style="margin-top:10px" data-act="login">로그인</button></div>'}
   <div class="card" style="margin-top:12px">${posts.length?posts.map(p=>{
@@ -494,13 +497,14 @@ function payBox(m){
   const c=S.cfg;
   return `<div class="pay">참가비 <b>${won(m.fee)}</b><br>${c.account?`${esc(c.bank)} <b>${esc(c.account)}</b> (예금주 ${esc(c.holder)})<br><span class="mute">입금자명은 신청 이름과 같게 해 주세요. 확인 후 관리자가 입금 완료로 표시합니다.</span><div style="margin-top:8px"><button class="btn sm" data-act="copy" data-id="${esc(c.bank+' '+c.account)}">계좌번호 복사</button></div>`:'<span class="mute">입금 계좌는 관리자가 별도로 안내합니다.</span>'}</div>`;
 }
+function meetInfo(m){const a=mediaList(m);return '<div class="ainfo"><h3 class="serif" style="font-size:20px;margin:0 0 6px">'+esc(m.title)+'</h3><div class="row" style="margin-bottom:6px">'+statusChip(m)+bookChip(m)+'</div>'+(m.btype!=='free'&&m.book?'<div class="mute">『'+esc(m.book)+'』'+(m.author?' · '+esc(m.author):'')+'</div>':'')+'<dl class="meta"><dt>일시</dt><dd>'+fmtD(m.date)+' '+esc(m.time||'')+'</dd><dt>장소</dt><dd>'+esc(m.place||'추후 안내')+'</dd><dt>인원</dt><dd>'+appsOf(m.id).length+'명 신청'+(Number(m.cap)?' / 정원 '+m.cap+'명':'')+'</dd><dt>참가비</dt><dd>'+(Number(m.fee)>0?won(m.fee):'무료')+'</dd></dl>'+(m.desc?'<p class="body" style="margin:0 0 10px">'+esc(m.desc)+'</p>':'')+gallery(a)+'</div>'}
 function openApply(m){
-  sheet(`<h2>참가 신청</h2><p class="mute" style="margin-top:-6px">${esc(m.title)} · ${fmtD(m.date)} ${esc(m.time||'')}</p>
-  <div class="card" style="margin:0 0 8px">${esc(me.name)} 님 · ${esc(mask(me.phone))}</div>
+  sheet(`<h2>참가 신청</h2>${meetInfo(m)}
+  ${me?`<div class="card" style="margin:0 0 8px">신청자 ${esc(me.name)} 님 · ${esc(mask(me.phone))}</div>`:''}
   ${m.btype==='free'?'<p class="mute">자유도서 모임이에요. 읽고 있는 책을 가져와 소개해 주세요.</p>':''}
   ${Number(m.fee)>0?payBox(m):''}
-  <div class="acts"><button class="btn ghost" data-act="close">닫기</button><button class="btn" id="ap_ok">신청하기</button></div>`,true);
-  $('#ap_ok').onclick=()=>{close();act(()=>api('POST','apply/'+m.id),'신청되었습니다')};
+  <div class="acts stick"><button class="btn ghost" data-act="close">닫기</button><button class="btn" id="ap_ok">${me?'참석 신청하기':'로그인하고 신청하기'}</button></div>`,true);
+  $('#ap_ok').onclick=()=>{if(!me){after=()=>openApply(m);openLogin('신청하려면 로그인해 주세요');return}close();act(()=>api('POST','apply/'+m.id),'신청되었습니다')};
 }
 let mDraft=null;
 function openMeet(id){
@@ -612,7 +616,7 @@ document.addEventListener('click',async e=>{
   else if(a==='adminLogin')openAdminLogin();
   else if(a==='adminLogout'){close();aTok='';ls.set('yb_admin',null);asAdmin=false;setupRole();tab='home';admPane='';nav();await load();toast('관리자에서 로그아웃했습니다')}
   else if(a==='logout'){close();logout();toast('로그아웃했습니다')}
-  else if(a==='apply'){const m=S.meetings[id];if(!m)return;const go=()=>applied(id)?toast('이미 신청했어요'):openApply({id,...m});if(me)go();else{after=go;openLogin('신청하려면 로그인해 주세요')}}
+  else if(a==='apply'){const m=S.meetings[id];if(!m)return;const go=()=>applied(id)?toast('이미 신청했어요'):openApply({id,...m});go()}
   else if(a==='cancel')ask('신청을 취소할까요?',()=>act(()=>api('DELETE','apply/'+id),'취소했습니다'))
   else if(a==='payinfo'){const m=S.meetings[id];sheet(`<h2>입금 안내</h2>${payBox(m)}<div class="acts"><button class="btn" data-act="close">닫기</button></div>`,true)}
   else if(a==='copy'){navigator.clipboard?.writeText(id).then(()=>toast('복사했습니다'),()=>toast(id))}
