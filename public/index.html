@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>여운북클럽</title>
 <meta name="description" content="여운북클럽 — 모임 신청, 공지, 후기와 댓글, 참석 이력">
 <meta name="theme-color" content="#f4eee2">
@@ -140,6 +140,8 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 .ainfo{margin-bottom:10px}.acts.stick{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));background:var(--card);padding:10px 0 4px;margin-bottom:-4px}
 .onlychk{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--mute);min-height:36px;cursor:pointer}.onlychk input{width:18px;height:18px;accent-color:var(--leaf)}.lock{font-size:11px;padding:0 8px}
 .cmp{background:var(--card);border:1.5px solid var(--leaf);box-shadow:0 4px 14px -8px rgba(70,90,30,.55)}.cmp textarea::placeholder{color:var(--mute)}.wbtn{width:100%;min-height:52px;border-radius:14px;margin-top:8px}.cmts .wbtn{width:auto;min-height:34px;margin-top:6px}
+body.typing .nav{display:none}body.typing .wrap{padding-bottom:24px}
+#modal .shade{top:var(--vvt,0);bottom:auto;height:var(--vvh,100%)}#modal .sheet{max-height:calc(var(--vvh,100vh) - 16px)}
 .xbtn{font-size:13px;color:var(--mute);min-height:32px;padding:0 6px}
 </style>
 
@@ -505,6 +507,15 @@ function openEdit(kind,id){const col=kind==='post'?'posts':'comments';const x=S[
 sheet(`<h2>${kind==='post'?'후기':'댓글'} 수정</h2><label class="f"><span>내용</span><textarea id="e_t" maxlength="2000">${esc(x.text)}</textarea></label>${x.img?`<img class="pic" src="${imgSrc(x.img)}" alt="" style="max-height:160px">`:''}<label class="chk"><input type="checkbox" id="e_o" ${x.only?'checked':''}> 참여자만 보기</label><p class="mute" style="margin:-6px 0 10px">체크하면 이 모임에 참석한 회원에게만 보여요. 해제하면 모두가 볼 수 있어요.</p><div class="acts"><button class="btn ghost" data-act="close">취소</button><button class="btn" id="e_ok">저장</button></div>`);
 $('#e_ok').onclick=()=>{const text=$('#e_t').value.trim(),only=$('#e_o').checked;if(!text&&!x.img){toast('내용을 입력해 주세요');return}close();act(()=>api('PATCH',kind+'/'+id,{text,only}),'수정했습니다')}}
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.id&&t.id.startsWith('o_'))onlyDraft[t.id.slice(2)]=t.checked});
+// 키보드가 입력칸을 가리지 않게
+const vvUpd=()=>{const vv=window.visualViewport;if(!vv)return;const s=document.documentElement.style;s.setProperty('--vvh',vv.height+'px');s.setProperty('--vvt',vv.offsetTop+'px')};
+function keepAboveKb(){const el=document.activeElement;if(!el||!el.matches||!el.matches('textarea,input'))return;
+if(el.closest('#modal')){el.scrollIntoView({block:'center',behavior:'smooth'});return}
+const box=el.closest('.cmp')||el.closest('.tagin')||el;const vv=window.visualViewport,h=vv?vv.height:innerHeight,t=vv?vv.offsetTop:0;const r=box.getBoundingClientRect(),head=70;
+if(r.bottom-t>h-10)window.scrollBy({top:Math.min(r.bottom-t-h+16,r.top-t-head),behavior:'smooth'});else if(r.top-t<head)window.scrollBy({top:r.top-t-head,behavior:'smooth'})}
+document.addEventListener('focusin',e=>{const x=e.target;if(x&&x.matches&&x.matches('textarea,input:not([type=checkbox]):not([type=file]):not([type=hidden])')){document.body.classList.add('typing');setTimeout(keepAboveKb,350);setTimeout(keepAboveKb,800)}});
+document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(!a||!a.matches||!a.matches('textarea,input'))document.body.classList.remove('typing')},150));
+if(window.visualViewport){visualViewport.addEventListener('resize',()=>{vvUpd();if(document.body.classList.contains('typing'))keepAboveKb()});visualViewport.addEventListener('scroll',vvUpd);vvUpd()}
 function openApply(m){
   sheet(`<h2>참가 신청</h2>${meetInfo(m)}
   ${me?`<div class="card" style="margin:0 0 8px">신청자 ${esc(me.name)} 님 · ${esc(mask(me.phone))}</div>`:''}
