@@ -139,6 +139,7 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 .cvbtn{padding:0;min-height:0;display:block;align-self:start}.tlink{min-height:0;padding:0;text-align:left;font:inherit;color:inherit}
 .ainfo{margin-bottom:10px}.acts.stick{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));background:var(--card);padding:10px 0 4px;margin-bottom:-4px}
 .onlychk{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--mute);min-height:36px;cursor:pointer}.onlychk input{width:18px;height:18px;accent-color:var(--leaf)}.lock{font-size:11px;padding:0 8px}
+.cmp{background:var(--card);border:1.5px solid var(--leaf);box-shadow:0 4px 14px -8px rgba(70,90,30,.55)}.cmp textarea::placeholder{color:var(--mute)}.wbtn{width:100%;min-height:52px;border-radius:14px;margin-top:8px}.cmts .wbtn{width:auto;min-height:34px;margin-top:6px}
 .xbtn{font-size:13px;color:var(--mute);min-height:32px;padding:0 6px}
 </style>
 
@@ -197,7 +198,7 @@ const DEF={name:'여운북클럽',intro:'책을 덮은 뒤에도 남는 여운�
 const S={meetings:{},notices:{},members:{},phones:{},attend:{},posts:{},comments:{},cfg:{...DEF}};
 let ready=false,asAdmin=false,tab='home',histMode='week',admPane='',selMeet='',detail='',memFilter='';
 let me=null,mTok='',aTok='';
-const draftImg={},onlyDraft={};
+const draftImg={},onlyDraft={},openCmp={};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const won=n=>Number(n||0).toLocaleString('ko-KR')+'원';
@@ -375,10 +376,11 @@ function vMeet(){
 }
 function composer(key,small,ph){
   const img=draftImg[key];
+if(!openCmp[key]&&!img)return small?`<button class="btn ghost sm wbtn" data-act="cmpopen" data-k="${key}">💬 댓글 달기</button>`:`<button class="btn wbtn" data-act="cmpopen" data-k="${key}">✏️ 후기 쓰기</button>`;
   return `<div class="cmp ${small?'small':''}"><textarea data-keep="${key}" id="t_${key}" placeholder="${ph}" maxlength="2000" aria-label="${ph}"></textarea>
    ${img?`<div class="prev"><img src="${imgSrc(img)}" alt="첨부 사진"><button data-act="rmimg" data-k="${key}" aria-label="사진 빼기">✕</button></div>`:''}
    <div class="emo">${EMO.map(e=>`<button data-act="emo" data-k="${key}" data-v="${e}" aria-label="이모티콘 ${e}">${e}</button>`).join('')}</div>
-   <div class="row"><label class="btn ghost sm upl">사진<input type="file" accept="image/*" data-up="c" data-k="${key}"></label><label class="onlychk"><input type="checkbox" id="o_${key}" ${onlyDraft[key]?'checked':''}>참여자만 보기</label><span class="sp"></span><button class="btn sm" data-act="send" data-k="${key}">${small?'댓글 등록':'후기 등록'}</button></div></div>`;
+   <div class="row"><label class="btn ghost sm upl">사진<input type="file" accept="image/*" data-up="c" data-k="${key}"></label><label class="onlychk"><input type="checkbox" id="o_${key}" ${onlyDraft[key]?'checked':''}>참여자만 보기</label><span class="sp"></span><button class="xbtn" data-act="cmpclose" data-k="${key}">취소</button><button class="btn sm" data-act="send" data-k="${key}">${small?'댓글 등록':'후기 등록'}</button></div></div>`;
 }
 const avatar=n=>`<span class="av">${esc((n||'?').slice(0,1))}</span>`;
 function vDetail(id){
@@ -603,7 +605,7 @@ async function send(key){
   if(ta)ta.value='';delete draftImg[key];
   const isPost=key.startsWith('p_'),ck=!!document.getElementById('o_'+key)?.checked;delete onlyDraft[key];
   const ok=await act(()=>api('POST',isPost?'post':'comment',isPost?{mid:key.slice(2),text,img,only:ck}:{pid:key.slice(2),text,img,only:ck}),isPost?'후기를 등록했습니다':'댓글을 등록했습니다');
-  if(!ok){if(img)draftImg[key]=img;render();const t2=document.getElementById('t_'+key);if(t2)t2.value=text}
+  if(ok){delete openCmp[key];render()}if(!ok){if(img)draftImg[key]=img;render();const t2=document.getElementById('t_'+key);if(t2)t2.value=text}
 }
 
 /* ---------- 이벤트 ---------- */
@@ -642,6 +644,8 @@ document.addEventListener('click',async e=>{
   else if(a==='pane'){admPane=id;memFilter=t.dataset.g||'';render();nav();scrollTo(0,0)}
   else if(a==='mrm'){const p=document.getElementById('m_media')?'m':'n';const arr=mv(p);arr.splice(Number(t.dataset.i),1);reopenMedia(p,arr)}
 else if(a==='memf'){memFilter=id||'';render()}
+else if(a==='cmpopen'){if(needLogin())return;openCmp[k]=true;render();const ta=document.getElementById('t_'+k);if(ta){ta.focus({preventScroll:true});ta.scrollIntoView({block:'center',behavior:'smooth'})}}
+else if(a==='cmpclose'){delete openCmp[k];delete draftImg[k];delete onlyDraft[k];render()}
 else if(a==='editpost')openEdit('post',id);
 else if(a==='editcmt')openEdit('comment',id);
 else if(a==='editMember')openMember(id);
