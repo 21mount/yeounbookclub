@@ -387,7 +387,7 @@ function vDetail(id){
   return `<div class="row" style="margin-top:12px"><button class="link" data-act="back">‹ 모임 목록</button><span class="sp"></span>${asAdmin?`<button class="btn ghost sm" data-act="attend" data-id="${id}">출석부</button><button class="btn ghost sm" data-act="editMeet" data-id="${id}">수정</button>`:''}</div>
   <div class="dhead">${coverHtml(m)}<div><div class="row">${statusChip(m)}${bookChip(m)}</div><h2>${esc(m.title)}</h2>${m.btype==='free'?'<div class="mute">각자 읽고 싶은 책을 가져와요</div>':m.book?`<div class="mute">『${esc(m.book)}』${m.author?' · '+esc(m.author):''}</div>`:''}</div></div>
   <div class="card"><dl class="meta" style="margin-top:0"><dt>일시</dt><dd>${fmtD(m.date)} ${esc(m.time||'')}</dd><dt>장소</dt><dd>${esc(m.place||'추후 안내')}</dd><dt>인원</dt><dd>${ap.length}명 신청${Number(m.cap)?' / 정원 '+m.cap+'명':''}</dd><dt>참가비</dt><dd>${Number(m.fee)>0?won(m.fee):'무료'}</dd></dl>
-   ${m.desc?`<p class="body" style="margin:0 0 12px">${esc(m.desc)}</p>`:''}${gallery(mediaList(m))}<div class="row">${applyBtns(m)}${applied(id)?'<span class="chip">신청 완료</span>':''}</div></div>
+   ${m.desc?`<p class="body" style="margin:0 0 12px">${esc(m.desc)}</p>`:''}${gallery(mediaList(m))}${applied(id)?'<div class="row"><span class="chip">신청 완료</span></div>':''}</div>
   <div class="sec"><h2>후기·댓글</h2><span class="mute">${posts.filter(p=>!p.del).length}개</span></div>
   ${me?composer('p_'+id,false,'모임 후기나 하고 싶은 이야기를 남겨 주세요'):'<div class="card empty">후기를 남기려면 로그인해 주세요<br><button class="btn sm" style="margin-top:10px" data-act="login">로그인</button></div>'}
   <div class="card" style="margin-top:12px">${posts.length?posts.map(p=>{
