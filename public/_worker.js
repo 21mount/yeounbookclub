@@ -215,7 +215,9 @@ return json({ ok: true });
       }
       apps[seg[1]] = { at: Date.now() };
     } else { if (!apps[seg[1]]) return done(); delete apps[seg[1]]; }
-    await setDoc(env, 'members', me.id, { ...me.doc, apps });
+    const canceled = { ...(me.doc.canceled || {}) };
+if (m === 'POST') delete canceled[seg[1]]; else canceled[seg[1]] = { at: Date.now(), by: 'me' };
+await setDoc(env, 'members', me.id, { ...me.doc, apps, canceled });
 {
 const cnt = (await env.DB.prepare("SELECT data FROM docs WHERE col='members'").all()).results.filter(r => (JSON.parse(r.data).apps || {})[seg[1]]).length;
 const ph = await env.DB.prepare('SELECT phone FROM phones WHERE mid=?').bind(me.id).first();
