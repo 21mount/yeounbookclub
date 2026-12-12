@@ -11,6 +11,9 @@ const clean = (s, n) => String(s ?? '').slice(0, n);
 const okImg = v => v === '' || /^i:[a-z0-9]{8,40}$/.test(v);
 const okMedia = a => Array.isArray(a) && a.length <= 8 && a.every(v => /^[iv]:[a-z0-9]{8,40}$/.test(String(v)));
 const CH = 1572864, VMAX = 52428800;
+const tgChat = async env => { const s = await getDoc(env, 'secret', 'tg'); return s && s.chat ? s : null; };
+const tgSend = async (env, text) => { try { if (!env.TELEGRAM_TOKEN) return false; const s = await tgChat(env); if (!s) return false; const r = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: s.chat, text }) }); return r.ok; } catch (e) { return false; } };
+const fmtPh = p => p && p.length === 11 ? p.slice(0, 3) + '-' + p.slice(3, 7) + '-' + p.slice(7) : (p || '');
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const ub64u = s => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
 const rid = () => [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 20);
@@ -211,8 +214,13 @@ return json({ ok: true });
         if (n >= Number(meet.cap)) return err('정원이 찼습니다');
       }
       apps[seg[1]] = { at: Date.now() };
-    } else delete apps[seg[1]];
+    } else { if (!apps[seg[1]]) return done(); delete apps[seg[1]]; }
     await setDoc(env, 'members', me.id, { ...me.doc, apps });
+{
+const cnt = (await env.DB.prepare("SELECT data FROM docs WHERE col='members'").all()).results.filter(r => (JSON.parse(r.data).apps || {})[seg[1]]).length;
+const ph = await env.DB.prepare('SELECT phone FROM phones WHERE mid=?').bind(me.id).first();
+await tgSend(env, (m === 'POST' ? '📗 참가 신청' : '📕 신청 취소') + '\n' + me.doc.name + ' 님' + (ph ? ' (' + fmtPh(ph.phone) + ')' : '') + '\n' + (meet.title || '') + ' · ' + (meet.date || '') + ' ' + (meet.time || '') + '\n현재 신청 ' + cnt + '명' + (Number(meet.cap) ? ' / 정원 ' + meet.cap + '명' : ''));
+}
     return done();
   }
 
@@ -248,6 +256,24 @@ const text = b.text === undefined ? d.text : clean(b.text, 2000).trim();
 if (!text && !d.img) return err('내용을 입력해 주세요');
 await setDoc(env, col, seg[1], { ...d, text, only: b.only === undefined ? !!d.only : !!b.only, ed: Date.now() });
 return done();
+}
+// 텔레그램 알림 (관리자)
+if (seg[0] === 'tg') {
+if (!isAdmin) return err('관리자만 할 수 있어요', 403);
+if (m === 'GET' && seg[1] === 'status') { const s = await tgChat(env); return json({ token: !!env.TELEGRAM_TOKEN, linked: !!s, name: s ? s.name : '' }); }
+if (!env.TELEGRAM_TOKEN) return err('Cloudflare에 TELEGRAM_TOKEN이 설정되지 않았어요', 400);
+if (m === 'POST' && seg[1] === 'link') {
+const r = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_TOKEN + '/getUpdates');
+const j = await r.json().catch(() => ({}));
+if (!j.ok) return err('봇 토큰을 확인해 주세요', 400);
+const u = (j.result || []).map(x => x.message || x.channel_post || x.my_chat_member).filter(x => x && x.chat).pop();
+if (!u) return err('텔레그램에서 봇에게 먼저 아무 메시지나 보낸 뒤 다시 눌러 주세요', 400);
+const name = u.chat.title || [u.chat.first_name, u.chat.last_name].filter(Boolean).join(' ') || u.chat.username || '';
+await setDoc(env, 'secret', 'tg', { chat: u.chat.id, name, at: Date.now() });
+await tgSend(env, '✅ 여운북클럽 알림이 연결됐어요. 참가 신청·취소가 생기면 여기로 알려 드려요.');
+return json({ ok: true, name });
+}
+if (m === 'POST' && seg[1] === 'test') { const ok = await tgSend(env, '🔔 여운북클럽 테스트 알림이에요.'); return ok ? json({ ok: true }) : err('보내지 못했어요. 먼저 연결해 주세요', 400); }
 }
 // 현장 참석자 추가 (관리자)
   if (m === 'POST' && seg[0] === 'walkin') {
