@@ -518,7 +518,7 @@ document.addEventListener('focusin',e=>{const x=e.target;if(x&&x.matches&&x.matc
 document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(!a||!a.matches||!a.matches('textarea,input'))document.body.classList.remove('typing')},150));
 if(window.visualViewport){visualViewport.addEventListener('resize',()=>{vvUpd();if(document.body.classList.contains('typing'))keepAboveKb()});visualViewport.addEventListener('scroll',vvUpd);vvUpd()}
 const POLICY=[['인원 미달로 모임이 취소되는 경우','전액 환불'],['모임 5일 전까지 취소','전액 환불'],['모임 4일 ~ 3일 전 취소','50% 환불'],['모임 2일 전 ~ 당일 취소/불참','환불 불가']];
-const policyHtml=hi=>'<div class="pol"><b class="serif">취소 및 환불 규정</b><ul>'+POLICY.map((p,i)=>'<li class="'+(i===hi?'hi':'')+'"><span>'+p[0]+'</span><b>'+p[1]+'</b></li>').join('')+'</ul></div>';
+const policyHtml=(hi,nt)=>'<div class="pol">'+(nt?'':'<b class="serif">취소 및 환불 규정</b>')+'<ul'+(nt?' style="margin-top:0"':'')+'>'+POLICY.map((p,i)=>'<li class="'+(i===hi?'hi':'')+'"><span>'+p[0]+'</span><b>'+p[1]+'</b></li>').join('')+'</ul></div>';
 const polRow=()=>'<button class="nt" data-act="policy"><b><span class="pin">고정</span>취소 및 환불 규정</b><span class="mute">모임 참가 전에 꼭 확인해 주세요</span></button>';
 const dLeft=m=>Math.round((pd(m.date)-pd(today()))/864e5);
 function openCancel(id){const m=S.meetings[id];if(!m)return;const dl=dLeft(m),fee=Number(m.fee)||0,tier=dl>=5?1:dl>=3?2:3,amt=tier===1?fee:tier===2?Math.floor(fee/2):0;
@@ -526,7 +526,7 @@ sheet('<h2>신청을 취소할까요?</h2><p class="mute" style="margin-top:-6px
 (fee>0?'<div class="pay">지금 취소하면 <b>'+(tier===1?'전액 환불':tier===2?'50% 환불':'환불 불가')+'</b> (참가비 '+won(fee)+' 중 '+won(amt)+')</div>':'')+
 policyHtml(fee>0?tier:-1)+'<div class="acts"><button class="btn ghost" data-act="close">돌아가기</button><button class="btn" id="cc_ok" style="background:var(--red)">신청 취소</button></div>',true);
 $('#cc_ok').onclick=()=>{close();act(()=>api('DELETE','apply/'+id),'취소했습니다'+(fee>0?' · 환불은 관리자가 안내해 드려요':''))}}
-function openPolicy(){sheet('<h2>취소 및 환불 규정</h2>'+policyHtml(-1)+'<div class="acts"><button class="btn" data-act="close">닫기</button></div>',true)}
+function openPolicy(){sheet('<h2>취소 및 환불 규정</h2>'+policyHtml(-1,1)+'<div class="acts"><button class="btn" data-act="close">닫기</button></div>',true)}
 function openApply(m){
   sheet(`<h2>참가 신청</h2>${meetInfo(m)}
   ${me?`<div class="card" style="margin:0 0 8px">신청자 ${esc(me.name)} 님 · ${esc(mask(me.phone))}</div>`:''}
