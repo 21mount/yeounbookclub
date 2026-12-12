@@ -436,10 +436,11 @@ function vAdmin(){
    <button data-act="editNotice"><b>공지 작성</b><span>게시판에 글·사진 올리기</span></button>
    <button data-act="pane" data-id="members"><b>회원 관리</b><span>연락처, 기존·신규</span></button>
    <button data-act="pane" data-id="all"><b>전체 이력</b><span>주·월 단위 참석 현황</span></button>
-   <button data-act="settings" style="grid-column:1/-1"><b>설정</b><span>클럽 이름·소개, 참가비, 입금 계좌, 기존회원 기준, 관리자 로그아웃</span></button>
+   <button data-act="settings" style="grid-column:1/-1"><b>설정</b><span>클럽 이름·소개, 참가비, 입금 계좌, 기존회원 기준</span></button>
   </div>
   <div class="sec"><h2>출석 체크</h2></div>
-  <div class="card">${meetList().slice().reverse().map(m=>{const ap=appsOf(m.id);return `<div class="li"><div class="d"><b>${pd(m.date).getDate()}</b><small>${pd(m.date).getMonth()+1}월</small></div><div class="sp"><b>${esc(m.title)}</b><div class="mute">신청 ${ap.length} · 참석 ${ap.filter(a=>attOf(m.id,a.u).s==='p').length}${m.date>=today()?' · 예정':''}</div></div><button class="btn sm" data-act="attend" data-id="${m.id}">출석부</button></div>`}).join('')||'<div class="empty">등록된 모임이 없습니다.</div>'}</div>`;
+  <div class="card">${meetList().slice().reverse().map(m=>{const ap=appsOf(m.id);return `<div class="li"><div class="d"><b>${pd(m.date).getDate()}</b><small>${pd(m.date).getMonth()+1}월</small></div><div class="sp"><b>${esc(m.title)}</b><div class="mute">신청 ${ap.length} · 참석 ${ap.filter(a=>attOf(m.id,a.u).s==='p').length}${m.date>=today()?' · 예정':''}</div></div><button class="btn sm" data-act="attend" data-id="${m.id}">출석부</button></div>`}).join('')||'<div class="empty">등록된 모임이 없습니다.</div>'}</div>
+<button class="btn ghost" data-act="adminLogout" style="width:100%;min-height:50px;margin:22px 0 8px;color:var(--red);border-color:var(--red)">관리자 로그아웃</button>`;
 }
 function vAllHist(){
   const g=groupBy(meetList().reverse());
@@ -605,7 +606,7 @@ function openSettings(){
   <label class="f"><span>계좌번호</span><input id="s_a" value="${esc(c.account)}" inputmode="numeric"></label>
   <p class="mute">온라인 결제 없이 계좌 입금으로 안내합니다. 유료 모임 신청자에게 이 계좌가 보입니다.</p>
   <div class="acts"><button class="btn ghost" data-act="close">취소</button><button class="btn" id="s_ok">저장</button></div>
-  <p style="text-align:center;margin:12px 0 0"><button class="link" data-act="adminLogout" style="color:var(--red)">관리자 로그아웃</button></p>`);
+  `);
   $('#s_ok').onclick=()=>{const d={name:val('s_n')||DEF.name,intro:val('s_i'),fee:Number(val('s_f'))||0,regular:Math.max(1,Number(val('s_r'))||3),bank:val('s_b'),holder:val('s_h'),account:val('s_a')};close();act(()=>put('config','main',d),'설정을 저장했습니다')};
 }
 function openMember(u){
