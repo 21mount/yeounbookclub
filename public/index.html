@@ -144,6 +144,7 @@ body.typing .nav{display:none}body.typing .wrap{padding-bottom:24px}
 #modal .shade{top:var(--vvt,0);bottom:auto;height:var(--vvh,100%)}#modal .sheet{max-height:calc(var(--vvh,100vh) - 16px)}
 .pol{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;font-size:14px}.pol ul{list-style:none;margin:8px 0 0;padding:0}.pol li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px dashed var(--line)}.pol li:first-child{border-top:0}.pol li b{white-space:nowrap;color:var(--leaf)}.pol li.hi{background:var(--cubg);margin:0 -8px;padding:7px 8px;border-radius:8px;border-top-color:transparent}.pol li.hi b{color:var(--cu)}
 .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.dgrid .btn{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px;font-size:14px;padding:0 8px;text-align:center}
+.pmap,.vmap{height:200px;border-radius:12px;overflow:hidden;margin:8px 0;border:1px solid var(--line);position:relative;z-index:0;background:var(--line)}.maplinks{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.maplinks a{font-size:13px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;color:var(--leaf);text-decoration:none;background:var(--card);font-weight:500}#pl_res{max-height:220px;overflow:auto;border-radius:10px;background:var(--bg);margin-top:6px}.plr{display:block;width:100%;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);min-height:auto}.plr small{display:block;color:var(--mute);font-size:12px}
 .xbtn{font-size:13px;color:var(--mute);min-height:32px;padding:0 6px}
 </style>
 
@@ -393,7 +394,7 @@ function vDetail(id){
   const cm=Object.entries(S.comments).map(([k,c])=>({k,...c}));
   return `<div class="row" style="margin-top:12px"><button class="link" data-act="back">‹ 모임 목록</button><span class="sp"></span>${asAdmin?`<button class="btn ghost sm" data-act="attend" data-id="${id}">출석부</button><button class="btn ghost sm" data-act="editMeet" data-id="${id}">수정</button>`:''}</div>
   <div class="dhead">${coverHtml(m)}<div><div class="row">${statusChip(m)}${bookChip(m)}</div><h2>${esc(m.title)}</h2>${m.btype==='free'?'<div class="mute">각자 읽고 싶은 책을 가져와요</div>':m.book?`<div class="mute">『${esc(m.book)}』${m.author?' · '+esc(m.author):''}</div>`:''}</div></div>
-  <div class="card"><dl class="meta" style="margin-top:0"><dt>일시</dt><dd>${fmtD(m.date)} ${esc(m.time||'')}</dd><dt>장소</dt><dd>${esc(m.place||'추후 안내')}</dd><dt>인원</dt><dd>${ap.length}명 신청${Number(m.cap)?' / 정원 '+m.cap+'명':''}</dd><dt>참가비</dt><dd>${Number(m.fee)>0?won(m.fee):'무료'}</dd></dl>
+  <div class="card"><dl class="meta" style="margin-top:0"><dt>일시</dt><dd>${fmtD(m.date)} ${esc(m.time||'')}</dd><dt>장소</dt><dd>${esc(m.place||'추후 안내')}</dd><dt>인원</dt><dd>${ap.length}명 신청${Number(m.cap)?' / 정원 '+m.cap+'명':''}</dd><dt>참가비</dt><dd>${Number(m.fee)>0?won(m.fee):'무료'}</dd></dl>${mapBlock(m)}
    ${m.desc?`<p class="body" style="margin:0 0 12px">${esc(m.desc)}</p>`:''}${gallery(mediaList(m))}${applied(id)?'<div class="row"><span class="chip">신청 완료</span></div>':''}</div>
   <div class="sec"><h2>후기·댓글</h2><span class="mute">${posts.filter(p=>!p.del).length}개</span></div>
   ${me?composer('p_'+id,false,'모임 후기나 하고 싶은 이야기를 남겨 주세요'):'<div class="card empty">후기를 남기려면 로그인해 주세요<br><button class="btn sm" style="margin-top:10px" data-act="login">로그인</button></div>'}
@@ -506,7 +507,7 @@ function payBox(m){
   const c=S.cfg;
   return `<div class="pay">참가비 <b>${won(m.fee)}</b><br>${c.account?`${esc(c.bank)} <b>${esc(c.account)}</b> (예금주 ${esc(c.holder)})<br><span class="mute">입금자명은 신청 이름과 같게 해 주세요. 확인 후 관리자가 입금 완료로 표시합니다.</span><div style="margin-top:8px"><button class="btn sm" data-act="copy" data-id="${esc(c.bank+' '+c.account)}">계좌번호 복사</button></div>`:'<span class="mute">입금 계좌는 관리자가 별도로 안내합니다.</span>'}</div>`;
 }
-function meetInfo(m){const a=mediaList(m);return '<div class="ainfo"><h3 class="serif" style="font-size:20px;margin:0 0 6px">'+esc(m.title)+'</h3><div class="row" style="margin-bottom:6px">'+statusChip(m)+bookChip(m)+'</div>'+(m.btype!=='free'&&m.book?'<div class="mute">『'+esc(m.book)+'』'+(m.author?' · '+esc(m.author):'')+'</div>':'')+'<dl class="meta"><dt>일시</dt><dd>'+fmtD(m.date)+' '+esc(m.time||'')+'</dd><dt>장소</dt><dd>'+esc(m.place||'추후 안내')+'</dd><dt>인원</dt><dd>'+appsOf(m.id).length+'명 신청'+(Number(m.cap)?' / 정원 '+m.cap+'명':'')+'</dd><dt>참가비</dt><dd>'+(Number(m.fee)>0?won(m.fee):'무료')+'</dd></dl>'+(m.desc?'<p class="body" style="margin:0 0 10px">'+esc(m.desc)+'</p>':'')+gallery(a)+'</div>'}
+function meetInfo(m){const a=mediaList(m);return '<div class="ainfo"><h3 class="serif" style="font-size:20px;margin:0 0 6px">'+esc(m.title)+'</h3><div class="row" style="margin-bottom:6px">'+statusChip(m)+bookChip(m)+'</div>'+(m.btype!=='free'&&m.book?'<div class="mute">『'+esc(m.book)+'』'+(m.author?' · '+esc(m.author):'')+'</div>':'')+'<dl class="meta"><dt>일시</dt><dd>'+fmtD(m.date)+' '+esc(m.time||'')+'</dd><dt>장소</dt><dd>'+esc(m.place||'추후 안내')+'</dd><dt>인원</dt><dd>'+appsOf(m.id).length+'명 신청'+(Number(m.cap)?' / 정원 '+m.cap+'명':'')+'</dd><dt>참가비</dt><dd>'+(Number(m.fee)>0?won(m.fee):'무료')+'</dd></dl>'+mapBlock(m)+(m.desc?'<p class="body" style="margin:0 0 10px">'+esc(m.desc)+'</p>':'')+gallery(a)+'</div>'}
 function openEdit(kind,id){const col=kind==='post'?'posts':'comments';const x=S[col][id];if(!x)return;
 sheet(`<h2>${kind==='post'?'후기':'댓글'} 수정</h2><label class="f"><span>내용</span><textarea id="e_t" maxlength="2000">${esc(x.text)}</textarea></label>${x.img?`<img class="pic" src="${imgSrc(x.img)}" alt="" style="max-height:160px">`:''}<label class="chk"><input type="checkbox" id="e_o" ${x.only?'checked':''}> 참여자만 보기</label><p class="mute" style="margin:-6px 0 10px">체크하면 이 모임에 참석한 회원에게만 보여요. 해제하면 모두가 볼 수 있어요.</p><div class="acts"><button class="btn ghost" data-act="close">취소</button><button class="btn" id="e_ok">저장</button></div>`);
 $('#e_ok').onclick=()=>{const text=$('#e_t').value.trim(),only=$('#e_o').checked;if(!text&&!x.img){toast('내용을 입력해 주세요');return}close();act(()=>api('PATCH',kind+'/'+id,{text,only}),'수정했습니다')}}
@@ -554,6 +555,20 @@ function openGuide(){const c=S.cfg,r=rf();sheet('<h2>신청·취소 안내 관�
 $('#g_def').onclick=()=>{$('#g_p').value=DEF_POL;$('#g_f').value=5;$('#g_d').value=3;$('#g_r').value=50};
 $('#g_ok').onclick=()=>{const d={...S.cfg,applyMsg:$('#g_a').value.trim(),cancelMsg:$('#g_c').value.trim(),policy:$('#g_p').value.trim()||DEF_POL,fullDays:Math.max(0,Number(val('g_f'))||0),partDays:Math.max(0,Number(val('g_d'))||0),partRate:Math.min(100,Math.max(0,Number(val('g_r'))||0))};close();act(()=>put('config','main',d),'안내를 저장했습니다')}}
 async function tgStatus(){const b=document.getElementById('tgbox');if(!b)return;try{const s=await api('GET','tg/status');const b2=document.getElementById('tgbox');if(!b2)return;b2.innerHTML=!s.token?'<span class="mute">아직 Cloudflare에 TELEGRAM_TOKEN이 없어요. 안내대로 봇을 만들고 토큰을 넣어 주세요.</span>':s.linked?'<span class="chip">연결됨'+(s.name?' · '+esc(s.name):'')+'</span><div class="row" style="margin-top:6px"><button class="btn ghost sm" data-act="tgtest">테스트 보내기</button><button class="btn ghost sm" data-act="tglink">다시 연결</button></div>':'<span class="mute">텔레그램에서 내 봇에게 아무 메시지나 보낸 뒤 연결을 눌러 주세요.</span><div style="margin-top:6px"><button class="btn sm" data-act="tglink">텔레그램 연결</button></div>'}catch(e){const b2=document.getElementById('tgbox');if(b2)b2.textContent=e.message}}
+let LP=null;
+function loadLeaflet(){if(window.L)return Promise.resolve(window.L);if(LP)return LP;LP=new Promise((ok,no)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=()=>ok(window.L);s.onerror=()=>{LP=null;no(new Error('지도를 불러오지 못했어요'))};document.head.appendChild(s)});return LP}
+const tiles=L=>L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
+function mapBlock(m){if(!m.place&&!m.lat)return '';const nm=m.place||'모임 장소',has=!!(m.lat&&m.lng);
+const k=has?'https://map.kakao.com/link/map/'+encodeURIComponent(nm)+','+m.lat+','+m.lng:'https://map.kakao.com/link/search/'+encodeURIComponent(m.addr||nm);
+const kd=has?'https://map.kakao.com/link/to/'+encodeURIComponent(nm)+','+m.lat+','+m.lng:'';
+const nv='https://map.naver.com/p/search/'+encodeURIComponent(m.addr||nm);
+return (has?'<div class="vmap" data-lat="'+m.lat+'" data-lng="'+m.lng+'" data-name="'+esc(nm)+'"></div>':'')+(m.addr?'<div class="mute" style="margin:4px 0">📍 '+esc(m.addr)+'</div>':'')+'<div class="maplinks"><a href="'+k+'" target="_blank" rel="noopener">카카오맵</a><a href="'+nv+'" target="_blank" rel="noopener">네이버지도</a>'+(kd?'<a href="'+kd+'" target="_blank" rel="noopener">길찾기</a>':'')+'</div>'}
+function initVmap(el){el.dataset.on='1';loadLeaflet().then(L=>{if(!el.isConnected)return;const lat=Number(el.dataset.lat),lng=Number(el.dataset.lng);const map=L.map(el,{scrollWheelZoom:false,zoomControl:true}).setView([lat,lng],16);tiles(L).addTo(map);L.marker([lat,lng]).addTo(map).bindPopup(el.dataset.name||'').openPopup();setTimeout(()=>map.invalidateSize(),250)}).catch(()=>{el.innerHTML='<div class="empty">지도를 불러오지 못했어요</div>'})}
+new MutationObserver(()=>{document.querySelectorAll('.vmap:not([data-on])').forEach(initVmap)}).observe(document.body,{childList:true,subtree:true});
+function formMap(lat,lng){loadLeaflet().then(L=>{const el=document.getElementById('pl_map');if(!el)return;el.hidden=false;if(el._map){el._map.remove();el._map=null}const map=L.map(el,{scrollWheelZoom:false}).setView([lat,lng],16);tiles(L).addTo(map);const mk=L.marker([lat,lng],{draggable:true}).addTo(map);mk.on('dragend',()=>{const p=mk.getLatLng();$('#m_lat').value=p.lat.toFixed(6);$('#m_lng').value=p.lng.toFixed(6)});map.on('click',e=>{mk.setLatLng(e.latlng);$('#m_lat').value=e.latlng.lat.toFixed(6);$('#m_lng').value=e.latlng.lng.toFixed(6)});el._map=map;setTimeout(()=>map.invalidateSize(),250)}).catch(e=>toast(e.message))}
+let plItems=[];
+async function plSearch(){const q=val('m_p');if(!q){toast('장소 이름이나 주소를 입력해 주세요');return}const box=$('#pl_res');box.innerHTML='<div class="mute" style="padding:8px">검색 중…</div>';
+try{const j=await api('GET','place?q='+encodeURIComponent(q));plItems=j.items||[];box.innerHTML=plItems.length?plItems.map((p,i)=>'<button type="button" class="plr" data-act="plpick" data-i="'+i+'"><b>'+esc(p.name)+'</b><small>'+esc(p.addr)+'</small></button>').join(''):'<div class="mute" style="padding:8px">검색 결과가 없어요. 주소(도로명)로 검색해 보세요.</div>'}catch(e){box.innerHTML='';toast(e.message)}}
 function openApply(m){
   sheet(`<h2>참가 신청</h2>${meetInfo(m)}
   ${me?`<div class="card" style="margin:0 0 8px">신청자 ${esc(me.name)} 님 · ${esc(mask(me.phone))}</div>`:''}
@@ -573,18 +588,18 @@ function openMeet(id){
   <div id="m_bookf" ${m.btype==='free'?'hidden':''}><div class="two"><label class="f"><span>책 제목</span><input id="m_b" value="${esc(m.book)}"></label><label class="f"><span>저자</span><input id="m_a" value="${esc(m.author)}"></label></div></div>
   ${mediaEditor('m',m)}
   <div class="two"><label class="f"><span>날짜</span><input id="m_d" type="date" value="${esc(m.date)}"></label><label class="f"><span>시간</span><input id="m_h" type="time" value="${esc(m.time)}"></label></div>
-  <label class="f"><span>장소</span><input id="m_p" value="${esc(m.place)}"></label>
+  <div class="f"><span>장소</span><div class="row" style="flex-wrap:nowrap"><input id="m_p" value="${esc(m.place)}" placeholder="장소 이름 또는 주소" style="flex:1"><button type="button" class="btn ghost sm" data-act="plsearch" style="flex:none">지도 검색</button></div><div id="pl_res"></div><div id="pl_map" class="pmap" hidden></div><div class="mute" id="pl_addr" style="margin-top:4px">${m.addr?'📍 '+esc(m.addr)+' <button type="button" class="xbtn" data-act="plclear">위치 지우기</button>':''}</div><input type="hidden" id="m_lat" value="${esc(m.lat||'')}"><input type="hidden" id="m_lng" value="${esc(m.lng||'')}"><input type="hidden" id="m_addr" value="${esc(m.addr||'')}"></div>
   <div class="two"><label class="f"><span>정원 (0 = 제한 없음)</span><input id="m_c" type="number" min="0" inputmode="numeric" value="${esc(m.cap)}"></label><label class="f"><span>참가비 (0 = 무료)</span><input id="m_f" type="number" min="0" step="1000" inputmode="numeric" value="${esc(m.fee)}"></label></div>
   <label class="f"><span>모집 안내</span><textarea id="m_x">${esc(m.desc)}</textarea></label>
   <label class="chk"><input type="checkbox" id="m_o" ${m.open?'checked':''}> 신청 받기 (끄면 모집 마감)</label>
   <div class="acts">${id?'<button class="btn del" id="m_del">삭제</button>':''}<button class="btn ghost" data-act="close">취소</button><button class="btn" id="m_ok">저장</button></div>`);
-  $('#modal .sheet').dataset.mid=id||'';
+  $('#modal .sheet').dataset.mid=id||'';if(m.lat&&m.lng)formMap(m.lat,m.lng);
   $('#m_ok').onclick=()=>{const d=readMeet();
     if(!d.title||!d.date){toast('모임 이름과 날짜를 입력해 주세요');return}
     close();act(()=>put('meetings',id||nid(),d),id?'수정했습니다':'모집 공지를 등록했습니다')};
   if(id)$('#m_del').onclick=()=>ask('이 모임을 삭제할까요?',()=>{if(detail===id)detail='';act(()=>del('meetings',id),'삭제했습니다')});
 }
-const readMeet=()=>({title:val('m_t'),btype:val('m_bt')||'set',book:val('m_bt')==='free'?'':val('m_b'),author:val('m_bt')==='free'?'':val('m_a'),imgs:mv('m'),img:firstImg(mv('m')),date:val('m_d'),time:val('m_h'),place:val('m_p'),cap:Number(val('m_c'))||0,fee:Number(val('m_f'))||0,desc:$('#m_x')?.value.trim()||'',open:!!$('#m_o')?.checked});
+const readMeet=()=>({title:val('m_t'),btype:val('m_bt')||'set',book:val('m_bt')==='free'?'':val('m_b'),author:val('m_bt')==='free'?'':val('m_a'),imgs:mv('m'),img:firstImg(mv('m')),date:val('m_d'),time:val('m_h'),place:val('m_p'),lat:Number(val('m_lat'))||0,lng:Number(val('m_lng'))||0,addr:val('m_addr'),cap:Number(val('m_c'))||0,fee:Number(val('m_f'))||0,desc:$('#m_x')?.value.trim()||'',open:!!$('#m_o')?.checked});
 let nDraft=null;
 function openNotice(id){
   const n=nDraft||(id?{...S.notices[id]}:{title:'',body:'',pin:false,img:''});nDraft=null;const ni=imgSrc(n.img);
@@ -700,6 +715,9 @@ else if(a==='guide')openGuide();
 else if(a==='tglink'){act(()=>api('POST','tg/link'),'텔레그램을 연결했어요').then(tgStatus)}
 else if(a==='tgtest'){act(()=>api('POST','tg/test'),'테스트 알림을 보냈어요')}
 else if(a==='share'){if(navigator.share)navigator.share({title:'여운북클럽',text:shareTxt}).catch(()=>{});else{navigator.clipboard?.writeText(shareTxt);toast('내용을 복사했어요')}}
+else if(a==='plsearch')plSearch();
+else if(a==='plpick'){const p=plItems[Number(t.dataset.i)];if(!p)return;$('#m_p').value=p.name;$('#m_lat').value=p.lat;$('#m_lng').value=p.lng;$('#m_addr').value=p.addr;$('#pl_addr').innerHTML='📍 '+esc(p.addr)+' <button type="button" class="xbtn" data-act="plclear">위치 지우기</button>';$('#pl_res').innerHTML='';formMap(p.lat,p.lng)}
+else if(a==='plclear'){$('#m_lat').value='';$('#m_lng').value='';$('#m_addr').value='';$('#pl_addr').innerHTML='';const el=$('#pl_map');if(el){if(el._map){el._map.remove();el._map=null}el.hidden=true}}
 else if(a==='editpost')openEdit('post',id);
 else if(a==='editcmt')openEdit('comment',id);
 else if(a==='editMember')openMember(id);
