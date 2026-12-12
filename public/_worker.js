@@ -275,6 +275,20 @@ return json({ ok: true, name });
 }
 if (m === 'POST' && seg[1] === 'test') { const ok = await tgSend(env, '🔔 여운북클럽 테스트 알림이에요.'); return ok ? json({ ok: true }) : err('보내지 못했어요. 먼저 연결해 주세요', 400); }
 }
+// 장소 검색 (관리자) — KAKAO_REST_KEY가 있으면 카카오, 없으면 OpenStreetMap
+if (m === 'GET' && seg[0] === 'place') {
+if (!isAdmin) return err('관리자만 할 수 있어요', 403);
+const q = (new URL(req.url).searchParams.get('q') || '').trim().slice(0, 80);
+if (!q) return err('검색어를 입력해 주세요');
+if (env.KAKAO_REST_KEY) {
+const r = await fetch('https://dapi.kakao.com/v2/local/search/keyword.json?size=10&query=' + encodeURIComponent(q), { headers: { Authorization: 'KakaoAK ' + env.KAKAO_REST_KEY } });
+const j = await r.json().catch(() => ({}));
+if (r.ok) return json({ src: 'kakao', items: (j.documents || []).map(d => ({ name: d.place_name, addr: d.road_address_name || d.address_name, lat: Number(d.y), lng: Number(d.x) })) });
+}
+const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=kr&limit=8&accept-language=ko&q=' + encodeURIComponent(q), { headers: { 'User-Agent': 'yeounbookclub/1.0 (yeounbookclub.pages.dev)' } });
+const j = await r.json().catch(() => []);
+return json({ src: 'osm', items: (Array.isArray(j) ? j : []).map(d => ({ name: d.name || String(d.display_name || '').split(',')[0], addr: String(d.display_name || '').split(',').map(s => s.trim()).reverse().filter(s => !/^\d{5}$/.test(s) && s !== '대한민국').join(' '), lat: Number(d.lat), lng: Number(d.lon) })) });
+}
 // 현장 참석자 추가 (관리자)
   if (m === 'POST' && seg[0] === 'walkin') {
     if (!isAdmin) return err('관리자만 할 수 있어요', 403);
