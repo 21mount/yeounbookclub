@@ -143,6 +143,7 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 body.typing .nav{display:none}body.typing .wrap{padding-bottom:24px}
 #modal .shade{top:var(--vvt,0);bottom:auto;height:var(--vvh,100%)}#modal .sheet{max-height:calc(var(--vvh,100vh) - 16px)}
 .pol{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;font-size:14px}.pol ul{list-style:none;margin:8px 0 0;padding:0}.pol li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px dashed var(--line)}.pol li:first-child{border-top:0}.pol li b{white-space:nowrap;color:var(--leaf)}.pol li.hi{background:var(--cubg);margin:0 -8px;padding:7px 8px;border-radius:8px;border-top-color:transparent}.pol li.hi b{color:var(--cu)}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.dgrid .btn{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px;font-size:14px;padding:0 8px;text-align:center}
 .xbtn{font-size:13px;color:var(--mute);min-height:32px;padding:0 6px}
 </style>
 
@@ -436,7 +437,8 @@ function vAdmin(){
    <button data-act="editNotice"><b>공지 작성</b><span>게시판에 글·사진 올리기</span></button>
    <button data-act="pane" data-id="members"><b>회원 관리</b><span>연락처, 기존·신규</span></button>
    <button data-act="pane" data-id="all"><b>전체 이력</b><span>주·월 단위 참석 현황</span></button>
-   <button data-act="settings" style="grid-column:1/-1"><b>설정</b><span>클럽 이름·소개, 참가비, 입금 계좌, 기존회원 기준</span></button>
+   <button data-act="guide" style="grid-column:1/-1"><b>신청·취소 안내</b><span>신청 완료·취소 안내 문구, 취소 및 환불 규정</span></button>
+<button data-act="settings" style="grid-column:1/-1"><b>설정</b><span>클럽 이름·소개, 참가비, 입금 계좌, 기존회원 기준</span></button>
   </div>
   <div class="sec"><h2>출석 체크</h2></div>
   <div class="card">${meetList().slice().reverse().map(m=>{const ap=appsOf(m.id);return `<div class="li"><div class="d"><b>${pd(m.date).getDate()}</b><small>${pd(m.date).getMonth()+1}월</small></div><div class="sp"><b>${esc(m.title)}</b><div class="mute">신청 ${ap.length} · 참석 ${ap.filter(a=>attOf(m.id,a.u).s==='p').length}${m.date>=today()?' · 예정':''}</div></div><button class="btn sm" data-act="attend" data-id="${m.id}">출석부</button></div>`}).join('')||'<div class="empty">등록된 모임이 없습니다.</div>'}</div>
@@ -519,22 +521,46 @@ document.addEventListener('focusin',e=>{const x=e.target;if(x&&x.matches&&x.matc
 document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(!a||!a.matches||!a.matches('textarea,input'))document.body.classList.remove('typing')},150));
 if(window.visualViewport){visualViewport.addEventListener('resize',()=>{vvUpd();if(document.body.classList.contains('typing'))keepAboveKb()});visualViewport.addEventListener('scroll',vvUpd);vvUpd()}
 const POLICY=[['인원 미달로 모임이 취소되는 경우','전액 환불'],['모임 5일 전까지 취소','전액 환불'],['모임 4일 ~ 3일 전 취소','50% 환불'],['모임 2일 전 ~ 당일 취소/불참','환불 불가']];
-const policyHtml=(hi,nt)=>'<div class="pol">'+(nt?'':'<b class="serif">취소 및 환불 규정</b>')+'<ul'+(nt?' style="margin-top:0"':'')+'>'+POLICY.map((p,i)=>'<li class="'+(i===hi?'hi':'')+'"><span>'+p[0]+'</span><b>'+p[1]+'</b></li>').join('')+'</ul></div>';
+const policyHtml=(hi,nt)=>'<div class="pol">'+(nt?'':'<b class="serif">취소 및 환불 규정</b>')+'<ul'+(nt?' style="margin-top:0"':'')+'>'+polRows().map((p,i)=>'<li class="'+(i===hi?'hi':'')+'"><span>'+p[0]+'</span><b>'+p[1]+'</b></li>').join('')+'</ul></div>';
 const polRow=()=>'<button class="nt" data-act="policy"><b><span class="pin">고정</span>취소 및 환불 규정</b><span class="mute">모임 참가 전에 꼭 확인해 주세요</span></button>';
 const dLeft=m=>Math.round((pd(m.date)-pd(today()))/864e5);
-function openCancel(id){const m=S.meetings[id];if(!m)return;const dl=dLeft(m),fee=Number(m.fee)||0,tier=dl>=5?1:dl>=3?2:3,amt=tier===1?fee:tier===2?Math.floor(fee/2):0;
+function openCancel(id){const m=S.meetings[id];if(!m)return;const dl=dLeft(m),fee=Number(m.fee)||0,tier=dl>=rf().f?1:dl>=rf().p?2:3,amt=tier===1?fee:tier===2?Math.floor(fee*rf().r/100):0;
 sheet('<h2>신청을 취소할까요?</h2><p class="mute" style="margin-top:-6px">'+esc(m.title)+' · '+fmtD(m.date)+' '+esc(m.time||'')+' · '+(dl>0?'모임 '+dl+'일 전':'모임 당일')+'</p>'+
-(fee>0?'<div class="pay">지금 취소하면 <b>'+(tier===1?'전액 환불':tier===2?'50% 환불':'환불 불가')+'</b> (참가비 '+won(fee)+' 중 '+won(amt)+')</div>':'')+
+(fee>0?'<div class="pay">지금 취소하면 <b>'+(tier===1?'전액 환불':tier===2?rf().r+'% 환불':'환불 불가')+'</b> (참가비 '+won(fee)+' 중 '+won(amt)+')</div>':'')+
 policyHtml(fee>0?tier:-1)+'<div class="acts"><button class="btn ghost" data-act="close">돌아가기</button><button class="btn" id="cc_ok" style="background:var(--red)">신청 취소</button></div>',true);
-$('#cc_ok').onclick=()=>{close();act(()=>api('DELETE','apply/'+id),'취소했습니다'+(fee>0?' · 환불은 관리자가 안내해 드려요':''))}}
+$('#cc_ok').onclick=()=>{close();act(()=>api('DELETE','apply/'+id)).then(ok=>{if(ok)openCancelDone(m,tier,amt,fee)})}}
 function openPolicy(){sheet('<h2>취소 및 환불 규정</h2>'+policyHtml(-1,1)+'<div class="acts"><button class="btn" data-act="close">닫기</button></div>',true)}
+const DEF_POL='인원 미달로 모임이 취소되는 경우 : 전액 환불\n모임 5일 전까지 취소 : 전액 환불\n모임 4일 ~ 3일 전 취소 : 50% 환불\n모임 2일 전 ~ 당일 취소/불참 : 환불 불가';
+const polRows=()=>String(S.cfg.policy||DEF_POL).split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const i=s.lastIndexOf(':');return i>0?[s.slice(0,i).trim(),s.slice(i+1).trim()]:[s,'']});
+const rf=()=>({f:Number(S.cfg.fullDays??5),p:Number(S.cfg.partDays??3),r:Number(S.cfg.partRate??50)});
+function calT(m){const [h,mi]=String(m.time||'19:00').split(':').map(Number);const s=pd(m.date);s.setHours(h||0,mi||0);const e=new Date(s.getTime()+2*36e5);const f=x=>ymd(x).replace(/-/g,'')+'T'+String(x.getHours()).padStart(2,'0')+String(x.getMinutes()).padStart(2,'0')+'00';return [f(s),f(e)]}
+function evText(m){const c=S.cfg;return '[여운북클럽] '+m.title+'\n일시: '+fmtD(m.date)+' '+(m.time||'')+'\n장소: '+(m.place||'추후 안내')+(m.btype!=='free'&&m.book?'\n도서: 『'+m.book+'』':'')+(Number(m.fee)>0?'\n참가비: '+won(m.fee)+(c.account?' ('+c.bank+' '+c.account+' '+c.holder+')':''):'')}
+function icsUrl(m){const [st,en]=calT(m);const x=s=>String(s||'').replace(/[,;\\]/g,c=>'\\'+c).replace(/\n/g,'\\n');
+const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//yeounbookclub//KO','BEGIN:VEVENT','UID:'+m.id+'@yeounbookclub','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','DTSTART;TZID=Asia/Seoul:'+st,'DTEND;TZID=Asia/Seoul:'+en,'SUMMARY:'+x('[여운북클럽] '+m.title),'LOCATION:'+x(m.place),'DESCRIPTION:'+x(evText(m)),'END:VEVENT','END:VCALENDAR'].join('\r\n');
+return URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}))}
+let shareTxt='';
+function openDone(m){const [st,en]=calT(m),txt=evText(m),ios=/iP(hone|ad|od)/.test(navigator.userAgent);shareTxt=txt;
+const g='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('[여운북클럽] '+m.title)+'&dates='+st+'/'+en+'&ctz=Asia/Seoul&location='+encodeURIComponent(m.place||'')+'&details='+encodeURIComponent(txt);
+sheet('<h2>🎉 신청이 완료됐어요</h2><div class="pay"><b>'+esc(m.title)+'</b><br>일시 '+fmtD(m.date)+' '+esc(m.time||'')+'<br>장소 '+esc(m.place||'추후 안내')+'</div>'+(S.cfg.applyMsg?'<p class="body" style="margin:8px 0">'+esc(S.cfg.applyMsg)+'</p>':'')+(Number(m.fee)>0?payBox(m):'')+
+'<div class="dgrid"><a class="btn ghost" href="'+icsUrl(m)+'" download="yeounbookclub.ics">📅 캘린더에 추가</a><a class="btn ghost" href="'+g+'" target="_blank" rel="noopener">구글 캘린더</a>'+(me?'<a class="btn ghost" href="sms:'+me.phone+(ios?'&':'?')+'body='+encodeURIComponent(txt)+'">✉️ 문자로 내게 보내기</a>':'')+'<button class="btn ghost" data-act="share">공유하기 (카톡 등)</button></div><div class="acts"><button class="btn" data-act="close">확인</button></div>',true)}
+function openCancelDone(m,tier,amt,fee){const r=rf();sheet('<h2>신청이 취소됐어요</h2><p class="mute" style="margin-top:-6px">'+esc(m.title)+' · '+fmtD(m.date)+' '+esc(m.time||'')+'</p>'+(fee>0?'<div class="pay">환불: <b>'+(tier===1?'전액 환불':tier===2?r.r+'% 환불':'환불 불가')+'</b> ('+won(amt)+')<br><span class="mute">관리자가 확인 후 환불해 드려요.</span></div>':'')+(S.cfg.cancelMsg?'<p class="body" style="margin:8px 0">'+esc(S.cfg.cancelMsg)+'</p>':'')+'<div class="acts"><button class="btn" data-act="close">확인</button></div>',true)}
+function openGuide(){const c=S.cfg,r=rf();sheet('<h2>신청·취소 안내 관리</h2>'+
+'<label class="f"><span>신청 완료 안내 (신청 완료 화면에 표시)</span><textarea id="g_a" placeholder="예: 입금은 모임 3일 전까지 부탁드려요. 책은 미리 읽고 와 주세요.">'+esc(c.applyMsg||'')+'</textarea></label>'+
+'<label class="f"><span>취소 완료 안내 (취소 완료 화면에 표시)</span><textarea id="g_c" placeholder="예: 다음 모임에서 만나요!">'+esc(c.cancelMsg||'')+'</textarea></label>'+
+'<label class="f"><span>취소 및 환불 규정 (한 줄에 하나, 조건 : 결과)</span><textarea id="g_p" style="min-height:140px">'+esc(c.policy||DEF_POL)+'</textarea></label>'+
+'<p class="mute" style="margin:-4px 0 8px">취소할 때 자동으로 계산하는 환불 기준</p><div class="two"><label class="f"><span>전액 환불 (모임 N일 전까지)</span><input id="g_f" type="number" min="0" inputmode="numeric" value="'+r.f+'"></label><label class="f"><span>부분 환불 (모임 N일 전까지)</span><input id="g_d" type="number" min="0" inputmode="numeric" value="'+r.p+'"></label></div>'+
+'<label class="f"><span>부분 환불 비율 (%)</span><input id="g_r" type="number" min="0" max="100" inputmode="numeric" value="'+r.r+'"></label>'+
+'<div class="acts"><button class="btn ghost" id="g_def">기본값</button><button class="btn ghost" data-act="close">취소</button><button class="btn" id="g_ok">저장</button></div>');
+$('#g_def').onclick=()=>{$('#g_p').value=DEF_POL;$('#g_f').value=5;$('#g_d').value=3;$('#g_r').value=50};
+$('#g_ok').onclick=()=>{const d={...S.cfg,applyMsg:$('#g_a').value.trim(),cancelMsg:$('#g_c').value.trim(),policy:$('#g_p').value.trim()||DEF_POL,fullDays:Math.max(0,Number(val('g_f'))||0),partDays:Math.max(0,Number(val('g_d'))||0),partRate:Math.min(100,Math.max(0,Number(val('g_r'))||0))};close();act(()=>put('config','main',d),'안내를 저장했습니다')}}
+async function tgStatus(){const b=document.getElementById('tgbox');if(!b)return;try{const s=await api('GET','tg/status');const b2=document.getElementById('tgbox');if(!b2)return;b2.innerHTML=!s.token?'<span class="mute">아직 Cloudflare에 TELEGRAM_TOKEN이 없어요. 안내대로 봇을 만들고 토큰을 넣어 주세요.</span>':s.linked?'<span class="chip">연결됨'+(s.name?' · '+esc(s.name):'')+'</span><div class="row" style="margin-top:6px"><button class="btn ghost sm" data-act="tgtest">테스트 보내기</button><button class="btn ghost sm" data-act="tglink">다시 연결</button></div>':'<span class="mute">텔레그램에서 내 봇에게 아무 메시지나 보낸 뒤 연결을 눌러 주세요.</span><div style="margin-top:6px"><button class="btn sm" data-act="tglink">텔레그램 연결</button></div>'}catch(e){const b2=document.getElementById('tgbox');if(b2)b2.textContent=e.message}}
 function openApply(m){
   sheet(`<h2>참가 신청</h2>${meetInfo(m)}
   ${me?`<div class="card" style="margin:0 0 8px">신청자 ${esc(me.name)} 님 · ${esc(mask(me.phone))}</div>`:''}
   ${m.btype==='free'?'<p class="mute">자유도서 모임이에요. 읽고 있는 책을 가져와 소개해 주세요.</p>':''}
   ${Number(m.fee)>0?payBox(m):''}
   <div class="acts stick"><button class="btn ghost" data-act="close">닫기</button><button class="btn" id="ap_ok">${me?'참석 신청하기':'로그인하고 신청하기'}</button></div>`,true);
-  $('#ap_ok').onclick=()=>{if(!me){after=()=>openApply(m);openLogin('신청하려면 로그인해 주세요');return}close();act(()=>api('POST','apply/'+m.id),'신청되었습니다')};
+  $('#ap_ok').onclick=()=>{if(!me){after=()=>openApply(m);openLogin('신청하려면 로그인해 주세요');return}close();act(()=>api('POST','apply/'+m.id)).then(ok=>{if(ok)openDone(m)})};
 }
 let mDraft=null;
 function openMeet(id){
@@ -605,9 +631,9 @@ function openSettings(){
   <div class="two"><label class="f"><span>은행</span><input id="s_b" value="${esc(c.bank)}"></label><label class="f"><span>예금주</span><input id="s_h" value="${esc(c.holder)}"></label></div>
   <label class="f"><span>계좌번호</span><input id="s_a" value="${esc(c.account)}" inputmode="numeric"></label>
   <p class="mute">온라인 결제 없이 계좌 입금으로 안내합니다. 유료 모임 신청자에게 이 계좌가 보입니다.</p>
-  <div class="acts"><button class="btn ghost" data-act="close">취소</button><button class="btn" id="s_ok">저장</button></div>
+  <div class="f"><span>텔레그램 알림 (참가 신청·취소 시 관리자에게)</span><div id="tgbox" class="mute">확인 중…</div></div><div class="acts"><button class="btn ghost" data-act="close">취소</button><button class="btn" id="s_ok">저장</button></div>
   `);
-  $('#s_ok').onclick=()=>{const d={name:val('s_n')||DEF.name,intro:val('s_i'),fee:Number(val('s_f'))||0,regular:Math.max(1,Number(val('s_r'))||3),bank:val('s_b'),holder:val('s_h'),account:val('s_a')};close();act(()=>put('config','main',d),'설정을 저장했습니다')};
+  tgStatus();$('#s_ok').onclick=()=>{const d={...S.cfg,name:val('s_n')||DEF.name,intro:val('s_i'),fee:Number(val('s_f'))||0,regular:Math.max(1,Number(val('s_r'))||3),bank:val('s_b'),holder:val('s_h'),account:val('s_a')};close();act(()=>put('config','main',d),'설정을 저장했습니다')};
 }
 function openMember(u){
   const r=S.members[u];if(!r)return;const at=attended(u),ph=S.phones[u];
@@ -670,6 +696,10 @@ else if(a==='policy')openPolicy();
 else if(a==='memf'){memFilter=id||'';render()}
 else if(a==='cmpopen'){if(needLogin())return;openCmp[k]=true;render();const ta=document.getElementById('t_'+k);if(ta){ta.focus({preventScroll:true});ta.scrollIntoView({block:'center',behavior:'smooth'})}}
 else if(a==='cmpclose'){delete openCmp[k];delete draftImg[k];delete onlyDraft[k];render()}
+else if(a==='guide')openGuide();
+else if(a==='tglink'){act(()=>api('POST','tg/link'),'텔레그램을 연결했어요').then(tgStatus)}
+else if(a==='tgtest'){act(()=>api('POST','tg/test'),'테스트 알림을 보냈어요')}
+else if(a==='share'){if(navigator.share)navigator.share({title:'여운북클럽',text:shareTxt}).catch(()=>{});else{navigator.clipboard?.writeText(shareTxt);toast('내용을 복사했어요')}}
 else if(a==='editpost')openEdit('post',id);
 else if(a==='editcmt')openEdit('comment',id);
 else if(a==='editMember')openMember(id);
