@@ -9,6 +9,8 @@ const err = (msg, s = 400, who) => json({ error: msg, who }, s);
 const digits = s => String(s || '').replace(/\D/g, '');
 const clean = (s, n) => String(s ?? '').slice(0, n);
 const okImg = v => v === '' || /^i:[a-z0-9]{8,40}$/.test(v);
+const okMedia = a => Array.isArray(a) && a.length <= 8 && a.every(v => /^[iv]:[a-z0-9]{8,40}$/.test(String(v)));
+const CH = 1572864, VMAX = 52428800;
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const ub64u = s => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
 const rid = () => [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 20);
@@ -40,6 +42,8 @@ async function init(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS docs (col TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, at INTEGER, PRIMARY KEY (col, id))'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS phones (mid TEXT PRIMARY KEY, phone TEXT NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, mime TEXT, data BLOB, owner TEXT, at INTEGER)'),
+env.DB.prepare('CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, mime TEXT, size INTEGER, parts INTEGER, ok INTEGER, at INTEGER)'),
+env.DB.prepare('CREATE TABLE IF NOT EXISTS media_parts (id TEXT NOT NULL, n INTEGER NOT NULL, data BLOB, PRIMARY KEY (id, n))'),
   ]);
   inited = true;
 }
@@ -90,7 +94,35 @@ async function api(req, env, path) {
     const bytes = r.data instanceof ArrayBuffer ? new Uint8Array(r.data) : new Uint8Array(r.data);
     return new Response(bytes, { headers: { 'content-type': r.mime, 'cache-control': 'public, max-age=31536000, immutable' } });
   }
-  if (m === 'GET' && seg[0] === 'state') return json(await state(env, isAdmin));
+  // 영상 보기 (Range 지원)
+if (m === 'GET' && seg[0] === 'media' && seg[1]) {
+const md = await env.DB.prepare('SELECT mime,size,parts,ok FROM media WHERE id=?').bind(seg[1]).first();
+if (!md || !md.ok) return new Response('not found', { status: 404 });
+const size = md.size, rg = req.headers.get('range');
+let start = 0, end = size - 1, partial = false;
+const mm = rg && /bytes=(\d*)-(\d*)/.exec(rg);
+if (mm) {
+partial = true;
+if (mm[1] === '' && mm[2] !== '') start = Math.max(0, size - Number(mm[2]));
+else { start = Number(mm[1] || 0); if (mm[2] !== '') end = Math.min(size - 1, Number(mm[2])); }
+if (start >= size) return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + size } });
+end = Math.min(end, start + 2 * CH - 1);
+}
+const hdr = { 'content-type': md.mime, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable' };
+const getPart = async k => { const r = await env.DB.prepare('SELECT data FROM media_parts WHERE id=? AND n=?').bind(seg[1], k).first(); return r ? new Uint8Array(r.data) : new Uint8Array(0); };
+if (!partial) {
+let k = 0;
+const stream = new ReadableStream({ async pull(c) { if (k >= md.parts) { c.close(); return; } c.enqueue(await getPart(k++)); } });
+return new Response(stream, { headers: { ...hdr, 'content-length': String(size) } });
+}
+const p0 = Math.floor(start / CH), p1 = Math.floor(end / CH), bufs = [];
+for (let k = p0; k <= p1; k++) bufs.push(await getPart(k));
+const all = new Uint8Array(bufs.reduce((s, b) => s + b.length, 0)); let o = 0;
+for (const b of bufs) { all.set(b, o); o += b.length; }
+const out = all.slice(start - p0 * CH, end - p0 * CH + 1);
+return new Response(out, { status: 206, headers: { ...hdr, 'content-range': 'bytes ' + start + '-' + end + '/' + size, 'content-length': String(out.length) } });
+}
+if (m === 'GET' && seg[0] === 'state') return json(await state(env, isAdmin));
 
   // 회원 로그인 (이름 + 휴대폰)
   if (m === 'POST' && seg[0] === 'login') {
@@ -117,7 +149,35 @@ async function api(req, env, path) {
     return json({ token });
   }
 
-  // 이미지 올리기 (회원 또는 관리자)
+  // 영상 올리기 (관리자, 조각 단위)
+if (m === 'POST' && seg[0] === 'media') {
+if (!isAdmin) return err('관리자만 영상을 올릴 수 있어요', 403);
+if (seg[1] === 'start') {
+const b = await body();
+const mime = String(b.mime || ''), size = Number(b.size) || 0;
+if (!/^video\/(mp4|quicktime|webm|3gpp|x-m4v|mpeg)$/.test(mime)) return err('mp4·mov 영상만 올릴 수 있어요');
+if (size <= 0 || size > VMAX) return err('영상은 50MB 이하만 올릴 수 있어요');
+const id = rid();
+await env.DB.prepare('INSERT INTO media (id,mime,size,parts,ok,at) VALUES (?,?,?,?,0,?)').bind(id, mime, size, Math.ceil(size / CH), Date.now()).run();
+return json({ id, chunk: CH });
+}
+const md = await env.DB.prepare('SELECT size,parts,ok FROM media WHERE id=?').bind(seg[1] || '').first();
+if (!md) return err('업로드 정보를 찾을 수 없어요', 404);
+if (seg[2] === 'done') {
+const c = await env.DB.prepare('SELECT COUNT(*) AS c FROM media_parts WHERE id=?').bind(seg[1]).first();
+if (Number(c.c) !== md.parts) return err('영상 일부가 올라가지 않았어요. 다시 시도해 주세요');
+await env.DB.prepare('UPDATE media SET ok=1 WHERE id=?').bind(seg[1]).run();
+return json({ ok: true });
+}
+const k = Number(seg[2]);
+if (!Number.isInteger(k) || k < 0 || k >= md.parts) return err('잘못된 요청입니다');
+const buf = await req.arrayBuffer();
+const want = k === md.parts - 1 ? md.size - k * CH : CH;
+if (buf.byteLength !== want) return err('영상 조각 크기가 맞지 않습니다');
+await env.DB.prepare('INSERT INTO media_parts (id,n,data) VALUES (?,?,?) ON CONFLICT(id,n) DO UPDATE SET data=excluded.data').bind(seg[1], k, buf).run();
+return json({ ok: true });
+}
+// 이미지 올리기 (회원 또는 관리자)
   if (m === 'POST' && seg[0] === 'upload') {
     const who = isAdmin ? 'admin' : (await needMember());
     if (!who || who === 'gone') return err('로그인 후 사진을 올릴 수 있어요', 401, who === 'gone' ? 'member' : undefined);
@@ -198,6 +258,7 @@ async function api(req, env, path) {
       const s = JSON.stringify(b);
       if (s.length > 60000) return err('내용이 너무 깁니다');
       if (b.img !== undefined && !okImg(String(b.img))) return err('이미지 정보가 올바르지 않습니다');
+if (b.imgs !== undefined && !okMedia(b.imgs)) return err('첨부 정보가 올바르지 않습니다');
       await setDoc(env, col, id, b);
       return done();
     }
